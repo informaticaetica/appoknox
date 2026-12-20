@@ -30,6 +30,7 @@ import { WaitUntil, queueAlert } from "./alerts";
 import { checkCode, verificationEnabled } from "./verify";
 import { checkSetupToken, isAdmin } from "./admin";
 import {
+  endAuthSession,
   endAuthSessions,
   hasAuthCookie,
   hasTwoFactor,
@@ -120,17 +121,21 @@ async function createSession(db: D1Database, userId: number) {
 /** Returns the signed-in user for a request, or throws 401. */
 export async function authenticate(db: D1Database, request: Request) {
   const header = request.headers.get("Authorization") || "";
-  const match = /^Bearer ([A-Za-z0-9+/=]{20,100})$/.exec(header);
+  const bearer = /^Bearer (\S{20,300})$/.exec(header);
+  const legacy = /^[A-Za-z0-9+/=]{20,100}$/.test(bearer?.[1] || "");
   let row: (User & { token_hash: string }) | null | undefined;
-  if (match)
+  if (bearer && legacy)
     row = await db
       .prepare(
         `SELECT u.*, s.token_hash AS token_hash FROM sessions s
          JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ? AND s.expires_at > ?`
       )
-      .bind(await sha256(match[1]), now())
+      .bind(await sha256(bearer[1]), now())
       .first<User & { token_hash: string }>();
+  else if (bearer)
+    // A Better Auth session token (signed), sent by the app.
+    row = await sessionUser(db, request);
   else if (hasAuthCookie(request)) {
     // A Better Auth session cookie. Cookies go with every request to this
     // site, so a change must also come from a page of this site.
@@ -412,8 +417,10 @@ export async function login(
 
   if (user.suspended)
     throw new HttpError(403, "account_suspended", "This account is suspended.");
-  // Two-step sign-in is only checked by the new sign-in (/api/auth/sign-in).
-  if (await hasTwoFactor(db, user.id))
+  // Two-step sign-in is checked by the new sign-in (/api/auth/sign-in).
+  // The recovery key, a long random secret, still works on its own, so a
+  // lost phone and a forgotten password don't lock the account for good.
+  if (mode === "password" && (await hasTwoFactor(db, user.id)))
     throw new HttpError(
       403,
       "two_factor_required",
@@ -437,10 +444,12 @@ export async function login(
 // POST /api/auth/logout
 export async function logout(db: D1Database, request: Request) {
   const user = await authenticate(db, request);
-  await db
-    .prepare(`DELETE FROM sessions WHERE token_hash = ?`)
-    .bind(user.token_hash)
-    .run();
+  await (user.token_hash.startsWith("ba:")
+    ? endAuthSession(db, user.token_hash.slice(3))
+    : db
+        .prepare(`DELETE FROM sessions WHERE token_hash = ?`)
+        .bind(user.token_hash)
+  ).run();
   return json({ ok: true });
 }
 

@@ -43,7 +43,7 @@ app.
 */
 
 import { betterAuth } from "better-auth";
-import { admin, twoFactor } from "better-auth/plugins";
+import { admin, bearer, twoFactor } from "better-auth/plugins";
 import { adminEmails } from "./admin";
 import { D1Database, Env, User } from "./types";
 import { HttpError, safeEqual, sha256 } from "./util";
@@ -153,7 +153,11 @@ function createAuth(db: D1Database, env: Env, secret: string, origin: string) {
     },
     plugins: [
       admin({ defaultRole: "user", adminRoles: ["admin"] }),
-      twoFactor({ issuer: "Appojournal" })
+      twoFactor({ issuer: "Appojournal" }),
+      // The app keeps one session per journal, so it sends the session as
+      // "Authorization: Bearer" (from the set-auth-token header) instead of
+      // relying on the browser's single cookie.
+      bearer({ requireSignature: true })
     ]
   });
 }
@@ -184,6 +188,11 @@ export async function handleAuth(request: Request, path: string) {
   const sub = path.slice("/api/auth".length);
   if (!ALLOWED_PATHS.has(sub)) throw new HttpError(404, "not_found");
   return authFor(request).handler(request);
+}
+
+/** Ends one Better Auth session, by its id (sign-out with a bearer token). */
+export function endAuthSession(db: D1Database, sessionId: string) {
+  return db.prepare(`DELETE FROM session WHERE id = ?`).bind(sessionId);
 }
 
 /** Whether the request carries a Better Auth session cookie. */

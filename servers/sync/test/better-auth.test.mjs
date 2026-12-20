@@ -25,7 +25,13 @@ async function call(method, path, { token, cookie, body, origin = BASE } = {}) {
     .getSetCookie()
     .map((c) => c.split(";")[0])
     .filter((c) => !c.endsWith("="));
-  return { status: res.status, data, cookies, setCookie: res.headers.getSetCookie() };
+  return {
+    status: res.status,
+    data,
+    cookies,
+    setCookie: res.headers.getSetCookie(),
+    authToken: res.headers.get("set-auth-token")
+  };
 }
 
 const signIn = (email, password, extra = {}) =>
@@ -215,4 +221,61 @@ test("admin: role from ADMIN_EMAIL, suspended accounts can't sign in", async () 
   assert.equal((await signIn(email, authKey)).status, 401);
   assert.equal((await call("GET", "/api/account", { token })).status, 401);
   await call("DELETE", "/api/account", { token: adminToken, body: { authKey: adminKey } });
+});
+
+test("the app's way: bearer token from set-auth-token, one per journal", async () => {
+  const email = newEmail();
+  const { token: legacyToken, authKey } = await register(email);
+  const a = await signIn(email, authKey);
+  const b = await signIn(email, authKey);
+  assert.ok(a.authToken && b.authToken && a.authToken !== b.authToken);
+  // Works without cookies, on every endpoint.
+  const me = await call("GET", "/api/account", { token: a.authToken });
+  assert.equal(me.status, 200);
+  assert.equal(me.data.username, email);
+  const push = await call("POST", "/api/sync/push", { token: a.authToken, body: { items: [{ id: "b1", data: "x" }] } });
+  assert.equal(push.status, 200);
+  // A tampered token is refused.
+  const bad = a.authToken.slice(0, -3) + "AAA";
+  assert.equal((await call("GET", "/api/account", { token: bad })).status, 401);
+  // Logging out ends only that session.
+  assert.equal((await call("POST", "/api/auth/logout", { token: a.authToken, body: {} })).status, 200);
+  assert.equal((await call("GET", "/api/account", { token: a.authToken })).status, 401);
+  assert.equal((await call("GET", "/api/account", { token: b.authToken })).status, 200);
+  await call("DELETE", "/api/account", { token: legacyToken, body: { authKey } });
+});
+
+test("two-step sign-in with the code, then a bearer token; recovery key still works", async () => {
+  const email = newEmail();
+  const recoveryAuthKey = b64(32);
+  const authKey = b64(32);
+  const reg = await call("POST", "/api/auth/register", {
+    body: { username: email, salt: b64(16), authKey, keyBundle: "kb", recoveryAuthKey }
+  });
+  assert.equal(reg.status, 201);
+  const token = (await signIn(email, authKey)).authToken;
+  const enable = await call("POST", "/api/auth/two-factor/enable", { token, body: { password: authKey } });
+  assert.equal(enable.status, 200);
+  const secret = new URL(enable.data.totpURI).searchParams.get("secret");
+  const verified = await call("POST", "/api/auth/two-factor/verify-totp", { token, body: { code: totp(secret) } });
+  assert.equal(verified.status, 200);
+  // Turning it on starts a new session: the app keeps the new token.
+  const token2 = verified.authToken || token;
+  const s = await call("GET", "/api/auth/get-session", { token: token2 });
+  assert.equal(s.data.user.twoFactorEnabled, true);
+
+  const first = await signIn(email, authKey);
+  assert.equal(first.data.twoFactorRedirect, true);
+  assert.equal(first.authToken, null);
+  const wrong = await call("POST", "/api/auth/two-factor/verify-totp", { cookie: first.cookies.join("; "), body: { code: "000000" } });
+  assert.notEqual(wrong.status, 200);
+  const ok = await call("POST", "/api/auth/two-factor/verify-totp", { cookie: first.cookies.join("; "), body: { code: totp(secret) } });
+  assert.equal(ok.status, 200);
+  assert.ok(ok.authToken);
+  assert.equal((await call("GET", "/api/account", { token: ok.authToken })).status, 200);
+
+  // Lost phone and forgotten password: the recovery key still signs in.
+  const rec = await call("POST", "/api/auth/recover", { body: { username: email, recoveryAuthKey } });
+  assert.equal(rec.status, 200);
+  await call("DELETE", "/api/account", { token: ok.authToken, body: { authKey } });
 });

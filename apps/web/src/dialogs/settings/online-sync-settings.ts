@@ -26,6 +26,8 @@ import { db } from "../../common/db";
 import { showToast } from "../../utils/toast";
 import { getTimeAgo } from "@notesnook/common";
 import { JournalSetupDialog } from "../journal-setup-dialog";
+import { TwoFactorSetupDialog } from "../two-factor-setup-dialog";
+import { L } from "../../common/start-text";
 import {
   JOURNAL_EXTENSION,
   DEFAULT_JOURNAL_NAME
@@ -33,6 +35,63 @@ import {
 
 const onSyncState = (listener: (state: unknown, prev: unknown) => void) =>
   useOnlineSyncStore.subscribe((s) => s.username, listener);
+
+async function manageTwoFactor() {
+  // undefined: a session from before Better Auth; turning it on upgrades it.
+  const enabled = await db.appoSync.twoFactorEnabled().catch(() => undefined);
+  const passwordInput = {
+    password: {
+      label: L("Online password", "Password online"),
+      autoComplete: "current-password"
+    }
+  };
+  if (enabled) {
+    const ok = await showPasswordDialog({
+      title: L("Turn off two-step sign-in", "Disattiva la verifica in due passaggi"),
+      subtitle: L(
+        "Signing in will ask only for the password again.",
+        "L'accesso chiederà di nuovo solo la password."
+      ),
+      inputs: passwordInput,
+      validate: async ({ password }) => {
+        await db.appoSync.disableTwoFactor(password).catch(() => {
+          throw new Error(L("Wrong password.", "Password sbagliata."));
+        });
+        return true;
+      }
+    });
+    if (ok)
+      showToast("success", L("Two-step sign-in is off", "Verifica in due passaggi disattivata"));
+    return;
+  }
+  let setup: { totpURI: string; backupCodes: string[] } | undefined;
+  const ok = await showPasswordDialog({
+    title: L("Turn on two-step sign-in", "Attiva la verifica in due passaggi"),
+    subtitle: L(
+      "Type your online password to start.",
+      "Scrivi la tua password online per cominciare."
+    ),
+    inputs: passwordInput,
+    validate: async ({ password }) => {
+      setup = await db.appoSync
+        .enableTwoFactor(password)
+        .catch((e: { code?: string }) => {
+          throw new Error(
+            e?.code === "already_on"
+              ? L(
+                  "Two-step sign-in is already on for this account.",
+                  "La verifica in due passaggi è già attiva per questo account."
+                )
+              : L("Wrong password.", "Password sbagliata.")
+          );
+        });
+      return true;
+    }
+  });
+  if (!ok || !setup) return;
+  if (await TwoFactorSetupDialog.show(setup))
+    showToast("success", L("Two-step sign-in is on", "Verifica in due passaggi attiva"));
+}
 
 const isSignedIn = () => !!useOnlineSyncStore.getState().username;
 
@@ -275,6 +334,26 @@ export const OnlineSyncSettings: SettingsGroup[] = [
               });
               if (ok) showToast("success", "Password changed");
             }
+          }
+        ]
+      },
+      {
+        key: "online-sync-two-factor",
+        title: L("Two-step sign-in", "Verifica in due passaggi"),
+        keywords: ["2fa", "two factor", "authenticator", "totp", "otp"],
+        description: L(
+          "Besides the password, signing in asks for a code from an authenticator app on your phone. Backup codes work if you lose the phone.",
+          "Oltre alla password, l'accesso chiede un codice da un'app di autenticazione sul telefono. I codici di riserva servono se perdi il telefono."
+        ),
+        isHidden: () =>
+          !isSignedIn() ||
+          !useOnlineSyncStore.getState().username?.includes("@"),
+        components: [
+          {
+            type: "button",
+            title: L("Turn on or off", "Attiva o disattiva"),
+            variant: "secondary",
+            action: manageTwoFactor
           }
         ]
       },
