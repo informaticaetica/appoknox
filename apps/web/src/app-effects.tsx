@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { hasStartSignIn, runStartSignIn } from "./common/start-sign-in";
+import { startBackupOffers } from "./common/auto-backup";
 import React, { useEffect } from "react";
 import { useStore } from "./stores/app-store";
 import { useStore as useUserStore } from "./stores/user-store";
@@ -80,6 +81,8 @@ export default function AppEffects() {
           await JournalSetupDialog.show({});
         // await resetNotices();
 
+        // Encrypted backups offered every 2 hours / 5000 new characters.
+        startBackupOffers();
         await FeatureDialog.show({ featureName: "highlights" });
         await scheduleBackups();
         await scheduleFullBackups();

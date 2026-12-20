@@ -38,6 +38,7 @@ import { DatabaseCollection } from "./index.js";
 import { DefaultColors } from "../collections/colors.js";
 import { toChunks } from "../utils/array.js";
 import { logger } from "../logger.js";
+import { sql } from "@streetwriters/kysely";
 
 type BackupDataItem = MaybeDeletedItem<Item> | string[];
 type BackupPlatform = "web" | "mobile" | "node";
@@ -285,10 +286,29 @@ export default class Backup {
     await this.updateBackupTime("partial");
   }
 
+  /**
+   * Characters stored in all notes (their content, as saved). Used to offer
+   * a backup after a good amount of new writing.
+   */
+  async contentLength(): Promise<number> {
+    const row = await this.db
+      .sql()
+      .selectFrom("content")
+      .where("deleted", "is not", true)
+      .select(sql<number>`coalesce(sum(length(data)), 0)`.as("n"))
+      .executeTakeFirst();
+    return Number(row?.n || 0);
+  }
+
   async *export(options: {
     type: BackupPlatform;
     encrypt?: boolean;
     mode?: "full" | "partial";
+    /**
+     * Encrypts with this key (from a backup password) instead of the
+     * account's master key, so backups can be encrypted without an account.
+     */
+    key?: SerializedKey;
   }): AsyncGenerator<
     | {
         type: "file";
@@ -314,10 +334,10 @@ export default class Backup {
     if (!validTypes.some((t) => t === type))
       throw new Error("Invalid type. It must be one of 'mobile' or 'web'.");
     const user = await this.db.user.getUser();
-    if (encrypt && !user)
+    if (encrypt && !user && !options.key)
       throw new Error("Please login to create encrypted backups.");
 
-    const key = await this.db.user.getMasterKey();
+    const key = options.key || (await this.db.user.getMasterKey());
     if (encrypt && !key) throw new Error("No master key found.");
 
     yield {
