@@ -279,13 +279,16 @@ export async function resetAccount(
   request: Request,
   waitUntil?: WaitUntil
 ) {
-  if (!verificationEnabled(env))
+  const body = await readJson(request, 16 * 1024);
+  // The admin can also prove it's them with the temporary password set on
+  // the server (a setup token from auth/first-access).
+  const bySetupToken = body.setupToken !== undefined;
+  if (!bySetupToken && !verificationEnabled(env))
     throw new HttpError(
       400,
       "reset_unavailable",
       "This site can't send e-mail codes yet, so a forgotten password can't be reset here. Ask the administrator to delete your account, then create it again."
     );
-  const body = await readJson(request, 16 * 1024);
   const username = normalizeEmail(body.username);
   const salt = requireBase64(body.salt, "salt", 16, 32);
   const authKey = requireBase64(body.authKey, "authKey", 32, 64);
@@ -293,7 +296,9 @@ export async function resetAccount(
   const [recoveryVerifier, recoverySalt] = await recoveryColumns(
     body.recoveryAuthKey
   );
-  await checkCode(db, secret, env, username, body.emailCode);
+  if (bySetupToken)
+    await checkSetupToken(secret, env, username, body.setupToken);
+  else await checkCode(db, secret, env, username, body.emailCode);
   const user = await db
     .prepare(`SELECT * FROM users WHERE username = ?`)
     .bind(username)

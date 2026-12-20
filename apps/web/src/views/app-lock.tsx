@@ -169,6 +169,8 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
           height: "100%",
           flexDirection: "column",
           overflowY: "auto",
+          // Tall content scrolls instead of squeezing (and overlapping).
+          "& > *": { flexShrink: 0 },
           py: 3
         }}
       >
@@ -186,7 +188,8 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
           justifyContent: "center",
           height: "100%",
           flexDirection: "column",
-          overflowY: "auto"
+          overflowY: "auto",
+          "& > *": { flexShrink: 0 }
         }}
       >
         <Flex
@@ -322,6 +325,8 @@ function SetupPassphrase() {
         height: "100%",
         flexDirection: "column",
         overflowY: "auto",
+        // Tall content scrolls instead of squeezing (and overlapping).
+        "& > *": { flexShrink: 0 },
         gap: 2,
         py: 3
       }}
@@ -386,7 +391,11 @@ function StartSignIn() {
 function StartSignInForm(props: { onForgot: () => void }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [first, setFirst] = useState<{ email: string; setupToken: string }>();
+  const [first, setFirst] = useState<{
+    email: string;
+    setupToken: string;
+    exists: boolean;
+  }>();
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const newRef = useRef<HTMLInputElement>(null);
@@ -413,10 +422,10 @@ function StartSignInForm(props: { onForgot: () => void }) {
       if (!email || !password)
         return setError("Enter your email and password.");
       setBusy(true);
-      const setupToken = await checkFirstAccess(email, password);
-      if (setupToken) {
+      const access = await checkFirstAccess(email, password);
+      if (access) {
         // Temporary password: it must be replaced now.
-        setFirst({ email, setupToken });
+        setFirst({ email, ...access });
         setBusy(false);
         return;
       }
@@ -451,7 +460,9 @@ function StartSignInForm(props: { onForgot: () => void }) {
         }}
       >
         {first
-          ? `First access for ${first.email}: the temporary password can't be kept. Choose your own; it also locks this device. You will get a recovery key to save.`
+          ? first.exists
+            ? `Temporary password for ${first.email}: the admin account starts again, empty. Its online journals are erased. Choose a new password; it also locks this device. You will get a new recovery key to save.`
+            : `First access for ${first.email}: the temporary password can't be kept. Choose your own; it also locks this device. You will get a recovery key to save.`
           : "Your online journals, end-to-end encrypted. Your password also locks this device, so it is the only one to remember."}
       </Text>
       {busy ? (
@@ -571,7 +582,7 @@ function StartReset(props: { onBack: () => void }) {
       if (codeSentTo !== email) {
         if (!(await sendStartCode(email)))
           throw new Error(
-            "This site can't send email codes yet, so a forgotten password can't be reset here. Ask the administrator to delete your account, then create it again."
+            "This site can't send email codes yet, so a forgotten password can't be reset here. Ask the administrator to delete your account, then create it again. Administrator: go back and sign in with the temporary password set on the server."
           );
         setCodeSentTo(email);
         setBusy(false);
