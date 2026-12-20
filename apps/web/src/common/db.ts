@@ -139,6 +139,11 @@ async function initializeDatabase(persistence: DatabasePersistence) {
   // });
   // }
 
+  db.appoSync.twoFactorPrompt = (retry) =>
+    import("./two-factor").then(({ askTwoFactorCode }) =>
+      askTwoFactorCode(retry)
+    );
+
   performance.mark("start:initdb");
   await db.init();
   performance.mark("end:initdb");

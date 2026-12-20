@@ -228,6 +228,16 @@ export class AppoSync {
   /** Only for tests and self-hosting setups; normally unset. */
   serverOrigin?: string;
 
+  /**
+   * Asks the person for the 6-digit code of their authenticator app (or a
+   * backup code) during a two-step sign-in. Set by the app; `retry` is true
+   * after a wrong code. Undefined means the person cancelled.
+   */
+  twoFactorPrompt?: (retry: boolean) => Promise<string | undefined>;
+
+  /** The newest session token the server handed out (set-auth-token). */
+  private lastAuthToken?: string;
+
   /** The server lives on the same origin as the app, under /api. */
   get baseUrl() {
     return `${this.serverOrigin ?? globalThis.location?.origin ?? ""}/api`;
@@ -279,7 +289,9 @@ export class AppoSync {
     method: string,
     path: string,
     body?: unknown,
-    token?: string
+    token?: string,
+    /** A 401 here means a wrong password or code, not an ended session. */
+    keepSession = false
   ): Promise<T> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -300,8 +312,16 @@ export class AppoSync {
         0
       );
     }
+    const issued = res.headers.get("set-auth-token");
+    if (issued) this.lastAuthToken = issued;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 401 && token && keepSession)
+        throw new AppoSyncError(
+          (data as { message?: string }).message || "Wrong password or code",
+          "wrong_credentials",
+          401
+        );
       if (res.status === 401 && token) {
         await this.onSessionExpired();
         throw new AppoSyncError(
@@ -317,6 +337,190 @@ export class AppoSync {
       );
     }
     return data as T;
+  }
+
+  /**
+   * Sign-in through Better Auth (/api/auth/sign-in/email). The "password"
+   * it gets is the auth key, never the real password. Returns the session
+   * token to send as "Authorization: Bearer" (one per journal on a device).
+   * The steps keep the browser's cookies, which hold a two-step sign-in in
+   * progress.
+   */
+  private async betterAuthSignIn(email: string, authKey: string) {
+    const call = async (path: string, body: unknown) => {
+      let res: Response;
+      try {
+        res = await fetch(this.baseUrl + path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          cache: "no-store",
+          credentials: "same-origin"
+        });
+      } catch {
+        throw new AppoSyncError(
+          "Could not reach the sync server. Check your connection.",
+          "offline",
+          0
+        );
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        twoFactorRedirect?: boolean;
+        message?: string;
+        code?: string;
+      };
+      return { res, data, token: res.headers.get("set-auth-token") };
+    };
+    const failed = (res: Response, data: { message?: string }) =>
+      res.status === 401
+        ? new AppoSyncError(
+            "Wrong username or password",
+            "wrong_credentials",
+            401
+          )
+        : res.status === 429
+        ? new AppoSyncError(
+            "Too many attempts, try again in a few minutes.",
+            "too_many_attempts",
+            429
+          )
+        : new AppoSyncError(
+            data.message || `Sync server error (${res.status})`,
+            "error",
+            res.status
+          );
+
+    const first = await call("/auth/sign-in/email", {
+      email,
+      password: authKey
+    });
+    if (!first.res.ok) throw failed(first.res, first.data);
+    if (!first.data.twoFactorRedirect) {
+      if (!first.token)
+        throw new AppoSyncError("The server sent no session.", "error", 500);
+      return first.token;
+    }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = (await this.twoFactorPrompt?.(attempt > 0))?.trim();
+      if (!code)
+        throw new AppoSyncError("Sign-in cancelled.", "cancelled", 0);
+      // Backup codes are longer than the 6 digits of the app.
+      const backup = !/^\d{6}$/.test(code);
+      const step = await call(
+        backup
+          ? "/auth/two-factor/verify-backup-code"
+          : "/auth/two-factor/verify-totp",
+        { code }
+      );
+      if (step.res.ok && step.token) return step.token;
+      if (step.res.status === 429) throw failed(step.res, step.data);
+    }
+    throw new AppoSyncError("Wrong code.", "wrong_code", 401);
+  }
+
+  /**
+   * Swaps an older-style session token for a Better Auth one (e-mail
+   * accounts), so settings such as two-step sign-in work on this device
+   * right away. Keeps the old token if that fails.
+   */
+  private async preferBetterAuth(
+    username: string,
+    authKey: string,
+    legacyToken: string
+  ) {
+    if (!username.includes("@")) return legacyToken;
+    try {
+      const token = await this.betterAuthSignIn(username, authKey);
+      await this.request("POST", "/auth/logout", {}, legacyToken).catch(
+        () => undefined
+      );
+      return token;
+    } catch (e) {
+      this.logger.error(e, "Better Auth sign-in failed, keeping old session");
+      return legacyToken;
+    }
+  }
+
+  /** Whether two-step sign-in is on (undefined: this session can't tell). */
+  async twoFactorEnabled(): Promise<boolean | undefined> {
+    const state = await this.requireState();
+    const session = await this.request<{
+      user?: { twoFactorEnabled?: boolean };
+    } | null>("GET", "/auth/get-session", undefined, state.token).catch(
+      () => null
+    );
+    if (!session?.user) return undefined;
+    return !!session.user.twoFactorEnabled;
+  }
+
+  /**
+   * Starts turning on two-step sign-in: returns the otpauth:// link (for
+   * the QR code) and the backup codes. confirmTwoFactor finishes it.
+   */
+  async enableTwoFactor(password: string) {
+    let state = await this.requireState();
+    const keys = await this.accountKeys(state.username, password);
+    if ((await this.twoFactorEnabled()) === undefined) {
+      // An older session: move it to Better Auth first.
+      const token = await this.preferBetterAuth(
+        state.username,
+        keys.authKey,
+        state.token
+      );
+      if (token === state.token)
+        throw new AppoSyncError("Wrong password", "wrong_password", 403);
+      state = { ...state, token };
+      await this.setState(state);
+      if (await this.twoFactorEnabled())
+        throw new AppoSyncError(
+          "Two-step sign-in is already on.",
+          "already_on",
+          409
+        );
+    }
+    return await this.request<{ totpURI: string; backupCodes: string[] }>(
+      "POST",
+      "/auth/two-factor/enable",
+      { password: keys.authKey },
+      state.token,
+      true
+    );
+  }
+
+  /** Checks the first code from the authenticator app; then it is on. */
+  async confirmTwoFactor(code: string) {
+    const state = await this.requireState();
+    this.lastAuthToken = undefined;
+    await this.request(
+      "POST",
+      "/auth/two-factor/verify-totp",
+      { code: code.trim() },
+      state.token,
+      true
+    );
+    await this.keepNewSession(state);
+  }
+
+  async disableTwoFactor(password: string) {
+    const state = await this.requireState();
+    const keys = await this.accountKeys(state.username, password);
+    this.lastAuthToken = undefined;
+    await this.request(
+      "POST",
+      "/auth/two-factor/disable",
+      { password: keys.authKey },
+      state.token,
+      true
+    );
+    await this.keepNewSession(state);
+  }
+
+  /** Better Auth starts a new session after some changes: keep it. */
+  private async keepNewSession(state: AppoSyncState) {
+    const token = this.lastAuthToken;
+    this.lastAuthToken = undefined;
+    if (token && token !== state.token)
+      await this.setState({ ...state, token });
   }
 
   private async onSessionExpired() {
@@ -371,7 +575,13 @@ export class AppoSync {
         setupToken
       }
     );
-    await this.setState({ username, token, dataKey, seq: 0, pushAll: true });
+    await this.setState({
+      username,
+      token: await this.preferBetterAuth(username, keys.authKey, token),
+      dataKey,
+      seq: 0,
+      pushAll: true
+    });
     await this.ensureKeyPair();
     this.startTimers();
     return { recoveryKey };
@@ -417,7 +627,13 @@ export class AppoSync {
       }
     );
     // A fresh start: forget any journal this device followed before.
-    await this.setState({ username, token, dataKey, seq: 0, pushAll: true });
+    await this.setState({
+      username,
+      token: await this.preferBetterAuth(username, keys.authKey, token),
+      dataKey,
+      seq: 0,
+      pushAll: true
+    });
     await this.ensureKeyPair();
     this.startTimers();
     return { recoveryKey };
@@ -427,17 +643,37 @@ export class AppoSync {
   async login(username: string, password: string) {
     username = normalizeUsername(username);
     const keys = await this.accountKeys(username, password);
-    const { token, keyBundle } = await this.request<{
-      token: string;
-      keyBundle: string;
-    }>("POST", "/auth/login", { username, authKey: keys.authKey });
+    let token: string;
+    let keyBundle: string;
+    if (username.includes("@")) {
+      // E-mail accounts sign in through Better Auth.
+      token = await this.betterAuthSignIn(username, keys.authKey);
+      ({ keyBundle } = await this.request<{ keyBundle: string }>(
+        "GET",
+        "/account",
+        undefined,
+        token
+      ));
+    } else {
+      // Older accounts named by a plain username.
+      ({ token, keyBundle } = await this.request<{
+        token: string;
+        keyBundle: string;
+      }>("POST", "/auth/login", { username, authKey: keys.authKey }));
+    }
     const { dataKey } = await openKeyBundle(
       this.db.storage(),
       keyBundle,
       keys.encKey,
       "password"
     );
-    await this.setState({ username, token, dataKey, seq: 0, pushAll: true });
+    await this.setState({
+      username,
+      token,
+      dataKey,
+      seq: 0,
+      pushAll: true
+    });
     await this.ensureKeyPair();
     this.startTimers();
   }
@@ -486,7 +722,13 @@ export class AppoSync {
       },
       token
     );
-    await this.setState({ username, token, dataKey, seq: 0, pushAll: true });
+    await this.setState({
+      username,
+      token: await this.preferBetterAuth(username, keys.authKey, token),
+      dataKey,
+      seq: 0,
+      pushAll: true
+    });
     await this.ensureKeyPair();
     this.startTimers();
   }
