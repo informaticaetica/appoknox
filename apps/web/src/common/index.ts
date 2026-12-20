@@ -54,6 +54,7 @@ import { strings } from "@notesnook/intl";
 import { ABYTES, streamablefs } from "../interfaces/fs";
 import { type ZipEntry } from "../utils/streams/unzip-stream";
 import { ZipFile } from "../utils/streams/zip-stream";
+import { strengthenBackupPassword } from "./backup-password";
 import { ConfirmDialog, showLogoutConfirmation } from "../dialogs/confirm";
 import { Home } from "../components/icons";
 import { MenuItem } from "@notesnook/ui";
@@ -178,20 +179,23 @@ export async function createBackup(
   return false;
 }
 
-async function* backupToZipFiles(
+export async function* backupToZipFiles(
   options: {
     encrypt?: boolean;
     mode?: "full" | "partial";
     background?: boolean;
+    /** Backup key from a backup password (see auto-backup.ts). */
+    key?: SerializedKey;
   },
   report: ProgressReportCallback
 ): AsyncGenerator<ZipFile> {
-  const { encrypt, mode, background } = options;
+  const { encrypt, mode, background, key } = options;
   const encoder = new TextEncoder();
   for await (const output of db.backup.export({
     type: "web",
     encrypt,
-    mode
+    mode,
+    key
   })) {
     if (output.type === "file") {
       const file = output;
@@ -327,14 +331,27 @@ export async function restoreBackupFile(backupFile: File) {
                 const result = await BackupPasswordDialog.show({
                   validate: async ({ password, key: encryptionKey }) => {
                     if (!password && !encryptionKey) return false;
-                    const skipped = await tx.backup?.import(backup, {
-                      password,
-                      encryptionKey,
-                      attachmentsKey
-                    });
-                    skipped?.forEach((hash) => skippedAttachments.add(hash));
-                    cachedPassword = password;
-                    cachedKey = encryptionKey;
+                    const importWith = async (p?: string) => {
+                      const skipped = await tx.backup?.import(backup, {
+                        password: p,
+                        encryptionKey,
+                        attachmentsKey
+                      });
+                      skipped?.forEach((hash) => skippedAttachments.add(hash));
+                      cachedPassword = p;
+                      cachedKey = encryptionKey;
+                    };
+                    // Appojournal's encrypted backups strengthen the
+                    // password first (auto-backup.ts); older ones don't.
+                    if (password) {
+                      try {
+                        await importWith(
+                          await strengthenBackupPassword(password)
+                        );
+                      } catch {
+                        await importWith(password);
+                      }
+                    } else await importWith(undefined);
                     return true;
                   }
                 });

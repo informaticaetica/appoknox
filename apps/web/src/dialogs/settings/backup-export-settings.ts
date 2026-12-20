@@ -21,6 +21,8 @@ import { createBackup, verifyAccount, importBackup } from "../../common";
 import { db } from "../../common/db";
 import { exportNotes } from "../../common/export";
 import { SettingsGroup } from "./types";
+import { backupNow, chooseBackupPassword } from "../../common/auto-backup";
+import { L } from "../../common/start-text";
 import { strings } from "@notesnook/intl";
 import { useStore as useSettingStore } from "../../stores/setting-store";
 import { useStore as useAppStore } from "../../stores/app-store";
@@ -67,6 +69,28 @@ export const BackupExportSettings: SettingsGroup[] = [
     section: "backup-export",
     header: strings.backups(),
     settings: [
+      {
+        key: "appo-encrypted-backup",
+        title: L("Encrypted backup", "Backup cifrato"),
+        description: L(
+          "Saves your journal as a file encrypted with your backup password. Appojournal also offers one every 2 hours, and after every 5000 new characters.",
+          "Salva il diario in un file cifrato con la password dei backup. Appojournal te lo propone anche ogni 2 ore e ogni 5000 caratteri nuovi."
+        ),
+        components: [
+          {
+            type: "button",
+            title: L("Save encrypted backup", "Salva backup cifrato"),
+            variant: "secondary",
+            action: () => backupNow()
+          },
+          {
+            type: "button",
+            title: L("Change backup password", "Cambia password dei backup"),
+            variant: "secondary",
+            action: () => chooseBackupPassword()
+          }
+        ]
+      },
       {
         key: "create-backup",
         title: strings.backupNow(),

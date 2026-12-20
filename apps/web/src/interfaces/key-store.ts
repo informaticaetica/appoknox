@@ -96,6 +96,8 @@ const defaultSecrets = {
   activeJournal: "",
   /** Database keys of the journals other than the first, base64. */
   journalKeys: {} as Record<string, string>,
+  /** Key of the encrypted backups, from the backup password (auto-backup.ts). */
+  backupKey: null as { key: string; salt: string } | null,
   /** Set up a journal on its first open (name, online session). */
   pendingJournalSetup: null as PendingJournalSetup | null
 };
