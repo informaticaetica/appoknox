@@ -34,6 +34,8 @@ export type StartSignIn =
       /** The admin account exists (forgotten password): start it again. */
       exists?: boolean;
     }
+  /** New account (code by email when the site verifies addresses). */
+  | { kind: "signup"; email: string; password: string; code?: string }
   /** Forgotten password: the account starts again, empty (code by email). */
   | { kind: "reset"; email: string; password: string; code: string };
 
