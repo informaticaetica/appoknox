@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { D1Database } from "./types";
+import { AUTH_SCHEMA } from "./better-auth";
 import { HttpError, randomBase64 } from "./util";
 
 // The schema is created on first use, so a new D1 database needs no
@@ -101,7 +102,7 @@ export function init(db: D1Database | undefined): Promise<string> {
     );
   if (!ready) {
     ready = (async () => {
-      await db.batch(SCHEMA.map((s) => db.prepare(s)));
+      await db.batch([...SCHEMA, ...AUTH_SCHEMA].map((s) => db.prepare(s)));
       await migrate(db);
       await db
         .prepare(`INSERT OR IGNORE INTO meta (key, value) VALUES ('secret', ?)`)

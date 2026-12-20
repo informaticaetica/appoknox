@@ -59,6 +59,8 @@ export interface Env {
   REGISTRATION_OPEN?: string;
   /** New accounts per IP per hour (default 5). */
   REGISTER_PER_HOUR?: string;
+  /** Better Auth sign-in attempts per IP per 15 minutes (default 10). */
+  SIGNIN_PER_15MIN?: string;
   /** E-mail address(es) that get an alert on every sign-in/unlock. */
   ALERT_EMAIL_TO?: string;
   /** Resend API key (secret). Alerts are off without it. */

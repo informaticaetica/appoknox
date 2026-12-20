@@ -29,6 +29,13 @@ the device, so the server cannot decrypt anything.
 import { WaitUntil, queueAlert } from "./alerts";
 import { checkCode, verificationEnabled } from "./verify";
 import { checkSetupToken, isAdmin } from "./admin";
+import {
+  endAuthSessions,
+  hasAuthCookie,
+  hasTwoFactor,
+  sessionUser,
+  syncAuthAccounts
+} from "./better-auth";
 import { D1Database, Env, User } from "./types";
 import {
   HttpError,
@@ -114,15 +121,28 @@ async function createSession(db: D1Database, userId: number) {
 export async function authenticate(db: D1Database, request: Request) {
   const header = request.headers.get("Authorization") || "";
   const match = /^Bearer ([A-Za-z0-9+/=]{20,100})$/.exec(header);
-  if (!match) throw new HttpError(401, "unauthorized");
-  const row = await db
-    .prepare(
-      `SELECT u.*, s.token_hash AS token_hash FROM sessions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ? AND s.expires_at > ?`
+  let row: (User & { token_hash: string }) | null | undefined;
+  if (match)
+    row = await db
+      .prepare(
+        `SELECT u.*, s.token_hash AS token_hash FROM sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token_hash = ? AND s.expires_at > ?`
+      )
+      .bind(await sha256(match[1]), now())
+      .first<User & { token_hash: string }>();
+  else if (hasAuthCookie(request)) {
+    // A Better Auth session cookie. Cookies go with every request to this
+    // site, so a change must also come from a page of this site.
+    const origin = request.headers.get("Origin");
+    if (
+      request.method !== "GET" &&
+      origin !== null &&
+      origin !== new URL(request.url).origin
     )
-    .bind(await sha256(match[1]), now())
-    .first<User & { token_hash: string }>();
+      throw new HttpError(403, "bad_origin");
+    row = await sessionUser(db, request);
+  }
   if (!row) throw new HttpError(401, "unauthorized");
   if (row.suspended)
     throw new HttpError(403, "account_suspended", "This account is suspended.");
@@ -255,6 +275,7 @@ export async function register(
     )
     .first<{ id: number }>();
   if (!result) throw new HttpError(409, "username_taken");
+  await syncAuthAccounts(db, env);
   await recordAttempt(db, "reg:" + ip);
   const token = await createSession(db, result.id);
   await db
@@ -311,6 +332,12 @@ export async function resetAccount(
     );
   if (user.suspended)
     throw new HttpError(403, "account_suspended", "This account is suspended.");
+  if (await hasTwoFactor(db, user.id))
+    throw new HttpError(
+      403,
+      "two_factor_required",
+      "This account uses two-step sign-in. Update the app to reset it."
+    );
 
   await removeUserData(db, env, user.id);
   const serverSalt = randomBase64(16);
@@ -332,6 +359,7 @@ export async function resetAccount(
       user.id
     )
     .run();
+  await syncAuthAccounts(db, env);
   const token = await createSession(db, user.id);
   await queueAlert(env, request, waitUntil, "reset", username);
   return json({ token });
@@ -384,6 +412,13 @@ export async function login(
 
   if (user.suspended)
     throw new HttpError(403, "account_suspended", "This account is suspended.");
+  // Two-step sign-in is only checked by the new sign-in (/api/auth/sign-in).
+  if (await hasTwoFactor(db, user.id))
+    throw new HttpError(
+      403,
+      "two_factor_required",
+      "This account uses two-step sign-in. Update the app to sign in."
+    );
   const token = await createSession(db, user.id);
   await db
     .prepare(`UPDATE users SET last_seen = ? WHERE id = ?`)
@@ -527,8 +562,10 @@ export async function changePassword(
       ),
     db
       .prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`)
-      .bind(user.id, user.token_hash)
+      .bind(user.id, user.token_hash),
+    endAuthSessions(db, user.id, user.token_hash)
   ]);
+  await syncAuthAccounts(db, env);
   return json({ ok: true });
 }
 
@@ -549,6 +586,7 @@ export async function deleteAccount(
 export async function removeUser(db: D1Database, env: Env, userId: number) {
   await removeUserData(db, env, userId);
   await db.prepare(`DELETE FROM users WHERE id = ?`).bind(userId).run();
+  await syncAuthAccounts(db, env);
 }
 
 /** Erases what an account stored (journals, files, shares, sessions). */
@@ -569,7 +607,8 @@ async function removeUserData(db: D1Database, env: Env, userId: number) {
     db
       .prepare(`DELETE FROM shares WHERE owner_id = ? OR member_id = ?`)
       .bind(userId, userId),
-    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(userId)
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(userId),
+    endAuthSessions(db, userId)
   ]);
 }
 

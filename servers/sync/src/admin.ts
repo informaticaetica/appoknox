@@ -40,6 +40,7 @@ import {
   registrationOpen,
   removeUser
 } from "./auth";
+import { endAuthSessions, syncAuthAccounts } from "./better-auth";
 import { D1Database, Env } from "./types";
 import { HttpError, hmac, json, normalizeEmail, readJson } from "./util";
 
@@ -217,6 +218,8 @@ export async function suspendUser(db: D1Database, env: Env, request: Request) {
       ? [db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id)]
       : [])
   ]);
+  // Copies the ban to Better Auth, which also ends its sessions.
+  await syncAuthAccounts(db, env);
   return json({ ok: true, suspended });
 }
 
@@ -226,10 +229,13 @@ export async function signOutUser(db: D1Database, env: Env, request: Request) {
   const body = await readJson(request, 4 * 1024);
   const user = await findUser(db, String(body.email || ""));
   // The admin's own current session stays.
-  await db
-    .prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`)
-    .bind(user.id, user.id === admin.id ? admin.token_hash : "")
-    .run();
+  const keep = user.id === admin.id ? admin.token_hash : "";
+  await db.batch([
+    db
+      .prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`)
+      .bind(user.id, keep),
+    endAuthSessions(db, user.id, keep)
+  ]);
   return json({ ok: true });
 }
 
