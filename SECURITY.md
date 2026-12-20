@@ -27,11 +27,11 @@ What is **not** encrypted: layout preferences such as sidebar order, pane sizes 
 - The app locks after **5 minutes** without activity. You can shorten this, or choose "Immediately" to also lock whenever you switch away from the tab. The lock can't be turned off.
 - Locking **reloads the app**, so the unlocked key and decrypted entries are wiped from memory, not just hidden.
 
-## Local only by default, optional encrypted sync
+## Online journals, end-to-end encrypted
 
-Out of the box Appojournal is **local only**: no account, no sync, no payments, analytics or announcements. The site sends a strict **Content-Security-Policy** (`connect-src 'self'`), so the browser itself refuses to connect to any other server, even if some leftover code tried to.
+Journals live **online**, in an account, so they can be opened from any computer; each device also keeps an encrypted copy, so they work without a connection. A journal only on one device is offered only when the server has no online sync set up. There are no payments, analytics or announcements. The site sends a strict **Content-Security-Policy** (`connect-src 'self'`), so the browser itself refuses to connect to any other server, even if some leftover code tried to.
 
-You can turn on **online sync** in Settings → Online sync, and turn it off again at any time. It is end-to-end encrypted:
+Online sync (Settings → Storage and sync) is end-to-end encrypted:
 
 1. Your account name is your **e-mail address** (it is how others find you to share a journal; it is not used for password resets) and you pick an **online password**. The password never leaves your device: Argon2id (64 MiB) and HKDF turn it into an *auth key*, which is sent to sign in, and an *encryption key*, which is not.
 2. A random 256-bit **data key** encrypts every synced item (entries, notebooks, tags, settings), together with its type, before upload. The server stores it only wrapped by your encryption key and by your **recovery key**.

@@ -13,7 +13,7 @@ Appojournal is a free, open source journal that runs in your web browser. Everyt
 - **Passphrase lock on first launch.** You can't open the app without one, and it can't be turned off.
 - **Strong encryption at rest.** Entries live in an encrypted database in your browser. The key is protected by your passphrase, stretched with Argon2id.
 - **Locks itself.** After 5 minutes of inactivity (configurable), and optionally as soon as you switch tabs. Locking wipes the unlocked data from memory.
-- **Local only, or synced: you choose.** In local mode nothing leaves your device. With online sync, entries are encrypted on the device first, so the server only stores data it can't read. A strict browser security policy blocks every connection to other servers.
+- **Online, end-to-end encrypted.** Journals live in your account and open from any computer. Entries are encrypted on the device first, so the server only stores data it can't read, and each device keeps an encrypted copy that works offline. A strict browser security policy blocks every connection to other servers.
 - **Write every day.** The **Today** button opens today's entry, and every entry is kept in your Journal, one per day.
 
 Read [SECURITY.md](./SECURITY.md) for a plain-language explanation of how your journal is protected and what the limits are.

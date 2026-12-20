@@ -18,10 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 import { useEffect, useState } from "react";
-import { Box, Button, Flex, Input, Text } from "@theme-ui/components";
+import { Box, Button, Flex, Text } from "@theme-ui/components";
 import {
   JournalEntry,
-  createJournal,
   getActiveJournalId,
   listJournals
 } from "../../common/journals";
@@ -66,8 +65,6 @@ export function JournalPicker(props: { onOpen: () => void }) {
   const { onOpen } = props;
   const [journals, setJournals] = useState<JournalEntry[]>();
   const [activeId, setActiveId] = useState<string>();
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -87,12 +84,6 @@ export function JournalPicker(props: { onOpen: () => void }) {
     await useKeyStore.getState().setValue("activeJournal", id);
     journalPickerState.show = false;
     onOpen();
-  };
-
-  const create = async () => {
-    const name = newName.trim();
-    if (!name) return;
-    await open(await createJournal(name));
   };
 
   if (!journals) return null;
@@ -156,7 +147,10 @@ export function JournalPicker(props: { onOpen: () => void }) {
                         `Online · ${j.online.username}`,
                         `Online · ${j.online.username}`
                       )
-                  : L("Only on this device", "Solo su questo dispositivo")}
+                  : L(
+                      "Not online yet: open it and sign in",
+                      "Non ancora online: aprilo e accedi"
+                    )}
                 {j.id === activeId
                   ? L(" · opened last", " · aperto per ultimo")
                   : ""}
@@ -165,40 +159,10 @@ export function JournalPicker(props: { onOpen: () => void }) {
           </Button>
         ))}
 
-        {creating ? (
-          <Flex
-            as="form"
-            sx={{ gap: 2, mt: 2 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void create();
-            }}
-          >
-            <Input
-              id="journal-new-name"
-              autoFocus
-              placeholder={L("Name of the new journal", "Nome del nuovo quaderno")}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-            />
-            <Button type="submit" variant="accent" disabled={!newName.trim()}>
-              {L("Create", "Crea")}
-            </Button>
-          </Flex>
-        ) : (
-          <Button
-            id="journal-new"
-            variant="secondary"
-            onClick={() => setCreating(true)}
-            sx={{ mt: 2 }}
-          >
-            {L("+ New journal on this device", "+ Nuovo quaderno su questo dispositivo")}
-          </Button>
-        )}
         <Text variant="subBody" sx={{ mt: 2, textAlign: "center" }}>
           {L(
-            "Online journals of your account that aren't on this device yet: open any journal, then use the name at the top.",
-            "Quaderni online del tuo account non ancora su questo dispositivo: apri un quaderno e poi usa il nome in alto."
+            "New journal, or one of your account not on this device yet: open any journal, then use its name at the top.",
+            "Per un nuovo quaderno, o per uno del tuo account non ancora su questo dispositivo: apri un quaderno e poi usa il suo nome in alto."
           )}
         </Text>
       </Flex>

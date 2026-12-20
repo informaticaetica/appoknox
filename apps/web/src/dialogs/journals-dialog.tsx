@@ -516,7 +516,12 @@ export const NewJournalDialog = DialogManager.register(
     const { onClose } = props;
     const username = useOnlineSyncStore((s) => s.username);
     const [name, setName] = useState("");
-    const [mode, setMode] = useState<"local" | "online">("local");
+    // Journals live online; "local only" stays just for a server without
+    // online sync.
+    const available = useOnlineSyncStore((s) => s.available);
+    const [mode, setMode] = useState<"local" | "online">(
+      username ? "online" : "local"
+    );
     const [error, setError] = useState<string>();
     const [loading, setLoading] = useState(false);
 
@@ -569,14 +574,16 @@ export const NewJournalDialog = DialogManager.register(
           </Text>
         </Flex>
         <Flex sx={{ flexDirection: "column", gap: 1, mt: 3 }}>
-          <ChoiceButton
-            id="new-journal-local"
-            selected={mode === "local"}
-            onClick={() => setMode("local")}
-            icon={<LocalDisk size={20} />}
-            title="Local only"
-            text="Only on this device. Nothing is sent anywhere."
-          />
+          {!available && (
+            <ChoiceButton
+              id="new-journal-local"
+              selected={mode === "local"}
+              onClick={() => setMode("local")}
+              icon={<LocalDisk size={20} />}
+              title="Local only"
+              text="Only on this device. Nothing is sent anywhere."
+            />
+          )}
           <ChoiceButton
             id="new-journal-online"
             selected={mode === "online"}

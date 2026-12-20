@@ -23,6 +23,7 @@ import React, { useEffect } from "react";
 import { useStore } from "./stores/app-store";
 import { useStore as useUserStore } from "./stores/user-store";
 import { useStore as useOnlineSyncStore } from "./stores/online-sync-store";
+import { showOnlineSyncDialog } from "./dialogs/online-sync-dialog";
 import { JournalSetupDialog } from "./dialogs/journal-setup-dialog";
 import { useEditorStore } from "./stores/editor-store";
 import { useStore as useAnnouncementStore } from "./stores/announcement-store";
@@ -79,6 +80,18 @@ export default function AppEffects() {
         // First run: name the journal and choose local or online.
         else if (!useOnlineSyncStore.getState().journalName)
           await JournalSetupDialog.show({});
+        // Journals live online: a journal still only on this device is
+        // asked to go online each time it opens.
+        else {
+          const sync = useOnlineSyncStore.getState();
+          if (sync.available && !sync.username) {
+            const result = await showOnlineSyncDialog("login", {
+              initialError:
+                "Journals now live online. Sign in (or create an account) to put this journal online."
+            });
+            if (result) await useOnlineSyncStore.getState().onSignedIn(result);
+          }
+        }
         // await resetNotices();
 
         // Encrypted backups offered every 2 hours / 5000 new characters.

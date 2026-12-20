@@ -45,7 +45,9 @@ export const JournalSetupDialog = DialogManager.register(
     const { onClose, renameOnly } = props;
     const store = useOnlineSyncStore();
     const [name, setName] = useState(store.journalName || DEFAULT_JOURNAL_NAME);
-    const [mode, setMode] = useState<Mode>("local");
+    // Journals live online; "local only" stays just for a server without
+    // online sync.
+    const [mode, setMode] = useState<Mode>(store.available ? "online" : "local");
 
     const finish = async (chosen: Mode | undefined) => {
       await store.setJournalName(name);
@@ -96,14 +98,16 @@ export const JournalSetupDialog = DialogManager.register(
         {!renameOnly && (
           <Flex sx={{ flexDirection: "column", gap: 1, mt: 3 }}>
             <Text variant="subtitle">Where do you want to keep it?</Text>
-            <ChoiceButton
-              id="journal-mode-local"
-              selected={mode === "local"}
-              onClick={() => setMode("local")}
-              icon={<LocalDisk size={20} />}
-              title="Local only"
-              text="Only on this device, encrypted with your passphrase. Nothing is sent anywhere. Export backups to keep it safe."
-            />
+            {!store.available && (
+              <ChoiceButton
+                id="journal-mode-local"
+                selected={mode === "local"}
+                onClick={() => setMode("local")}
+                icon={<LocalDisk size={20} />}
+                title="Local only"
+                text="Only on this device, encrypted with your passphrase. Nothing is sent anywhere. Export backups to keep it safe."
+              />
+            )}
             <ChoiceButton
               id="journal-mode-online"
               selected={mode === "online"}

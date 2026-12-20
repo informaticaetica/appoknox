@@ -333,10 +333,26 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
  */
 function SetupPassphrase() {
   const [mode, setMode] = useState<"signin" | "signup" | "new">("signin");
+  // Journals live online (decided 2026-12-20). A journal only on this device
+  // is offered just when the server has no online sync at all.
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    fetch("/api/health", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((h: { sync?: boolean }) => setOffline(!h.sync))
+      .catch(() => setOffline(true));
+  }, []);
   const tabs: { id: typeof mode; label: string }[] = [
     { id: "signin", label: L("Sign in", "Accedi") },
     { id: "signup", label: L("Create an account", "Crea un account") },
-    { id: "new", label: L("Only on this device", "Solo su questo dispositivo") }
+    ...(offline
+      ? [
+          {
+            id: "new" as const,
+            label: L("Only on this device", "Solo su questo dispositivo")
+          }
+        ]
+      : [])
   ];
   return (
     <Flex
