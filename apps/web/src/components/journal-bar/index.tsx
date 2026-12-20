@@ -155,13 +155,8 @@ export function JournalBar() {
         <Button
           id="admin-dashboard-button"
           variant="secondary"
-          title="Admin dashboard: accounts and sign-ups"
-          onClick={async () => {
-            const { AdminAccountsDialog } = await import(
-              "../../dialogs/admin-accounts-dialog"
-            );
-            await AdminAccountsDialog.show({});
-          }}
+          title="Control panel (HQ): accounts and sign-ups"
+          onClick={() => window.open("/hq", "_blank", "noopener")}
           sx={{
             py: "2px",
             px: 2,

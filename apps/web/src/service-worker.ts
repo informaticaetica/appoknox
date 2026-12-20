@@ -55,6 +55,10 @@ registerRoute(
 
     if (url.pathname.startsWith("/_")) {
       return false;
+    }
+    // The admin's control panel is a page of its own.
+    if (url.pathname === "/hq" || url.pathname.startsWith("/hq/")) {
+      return false;
     } // If this looks like a URL for a resource, because it contains // a file extension, skip.
 
     if (url.pathname.match(fileExtensionRegexp)) {

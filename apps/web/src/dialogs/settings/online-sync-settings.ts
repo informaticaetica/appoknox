@@ -194,20 +194,17 @@ export const OnlineSyncSettings: SettingsGroup[] = [
         title: "Admin dashboard",
         keywords: ["admin", "accounts", "users"],
         description:
-          "You are this site's admin. Totals, every account (email, last use, journals, space), suspend, sign out or delete an account, open or close sign-ups. Nobody, admin included, can read the journals.",
+          "You are this site's admin. The control panel is at /hq (opens in a new tab): totals, every account (email, last use, journals, space), suspend, sign out or delete an account, open or close sign-ups. Nobody, admin included, can read the journals.",
         onStateChange: (listener) =>
           useOnlineSyncStore.subscribe((s) => s.isAdmin, listener),
         isHidden: () => !useOnlineSyncStore.getState().isAdmin,
         components: [
           {
             type: "button",
-            title: "Open dashboard",
+            title: "Open HQ",
             variant: "secondary",
-            action: async () => {
-              const { AdminAccountsDialog } = await import(
-                "../admin-accounts-dialog"
-              );
-              await AdminAccountsDialog.show({});
+            action: () => {
+              window.open("/hq", "_blank", "noopener");
             }
           }
         ]
