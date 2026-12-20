@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { journalPickerState } from "../components/journal-picker";
 import {
   PropsWithChildren,
   useCallback,
@@ -85,6 +86,8 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
         return;
       }
 
+      // Typed the passphrase: show "Your journals" before opening one.
+      journalPickerState.show = true;
       await useKeyStore
         .getState()
         .unlock({ ...credential, password })
@@ -278,6 +281,7 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
                         try {
                           const { encryptionKey } =
                             await WebAuthn.getEncryptionKey(credential.config);
+                          journalPickerState.show = true;
                           await useKeyStore
                             .getState()
                             .unlock({ ...credential, key: encryptionKey });

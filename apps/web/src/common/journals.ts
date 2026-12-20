@@ -28,6 +28,7 @@ existing installs keep working unchanged.
 
 import type { AppoSyncState } from "@notesnook/core";
 import { useKeyStore } from "../interfaces/key-store";
+import { openJournalAfterUnlock } from "../components/journal-picker";
 
 export const FIRST_JOURNAL_ID = "main";
 
@@ -164,6 +165,7 @@ export async function takePendingSetup(journalId: string) {
  */
 export async function switchJournal(id: string) {
   await keys().setValue("activeJournal", id);
+  openJournalAfterUnlock(id);
   // Start the other journal on its home screen, not on an open dialog.
   history.replaceState(null, "", location.pathname);
   await keys().relock();
