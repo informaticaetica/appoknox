@@ -117,8 +117,14 @@ The admin account is created by its owner on first access: set the secret
 e-mail and that password. `POST /api/auth/first-access` checks it and returns
 a 30-minute setup token; the app asks for a new password at once and creates
 the account with it (keys made on the device, recovery key shown). The
-temporary password is never the account's password and stops working once
-the account exists; remove the secret afterwards.
+temporary password is never the account's password; remove the secret
+after use. The admin's control panel is the page `/hq` (for example
+https://io.digireale.com/hq), separate from the journal app. If the admin
+forgets their password (and the recovery key), set
+the secret again: signing in with it starts the admin account again, empty,
+with a new password (`POST /api/auth/reset` with the setup token). The admin's
+online journals are erased, because they can't be read without the old
+password.
 
 ## Optional: e-mail alert on every sign-in
 

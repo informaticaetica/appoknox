@@ -88,7 +88,6 @@ export async function firstAccess(
     .first();
   if (
     !temp ||
-    exists ||
     !isAdmin(env, email) ||
     !(await sameText(secret, password, temp))
   ) {
@@ -99,8 +98,11 @@ export async function firstAccess(
     throw new HttpError(404, "no_first_access");
   }
   const expires = Date.now() + SETUP_TTL;
+  // If the admin account exists already (forgotten password), the token
+  // lets the admin start it again, empty, with a new password (auth/reset).
   return json({
-    setupToken: `${expires}.${await setupToken(secret, email, expires)}`
+    setupToken: `${expires}.${await setupToken(secret, email, expires)}`,
+    exists: !!exists
   });
 }
 

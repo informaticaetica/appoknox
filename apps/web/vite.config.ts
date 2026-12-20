@@ -57,6 +57,13 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: !isDesktop,
     rollupOptions: {
+      // The journal app, and the admin's control panel at /hq.
+      input: isThemeBuilder
+        ? undefined
+        : {
+            main: path.join(__dirname, "src/index.html"),
+            hq: path.join(__dirname, "src/hq/index.html")
+          },
       output: {
         plugins: [emitEditorStyles()],
         assetFileNames: "assets/[name]-[hash:12][extname]",
@@ -75,7 +82,9 @@ export default defineConfig({
     }
   },
   define: {
-    APP_TITLE: `"${isThemeBuilder ? "Notesnook Theme Builder" : "Appojournal"}"`,
+    APP_TITLE: `"${
+      isThemeBuilder ? "Notesnook Theme Builder" : "Appojournal"
+    }"`,
     GIT_HASH: `"${gitHash}"`,
     APP_VERSION: `"${version}"`,
     PUBLIC_URL: `"${process.env.PUBLIC_URL || ""}"`,

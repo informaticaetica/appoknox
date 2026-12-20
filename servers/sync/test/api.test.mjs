@@ -634,12 +634,33 @@ test("admin: first access with the temporary password, then accounts list", asyn
     body: { username: admin, salt: b64(16), authKey: adminKey, keyBundle: "kb", setupToken: first.data.setupToken }
   });
   assert.equal(reg.status, 201);
-  const adminToken = reg.data.token;
-  // Once the account exists, the temporary password no longer works.
+  // Once the account exists, the temporary password can only start it
+  // again, empty (forgotten admin password), never sign in to it.
   const again = await call("POST", "/api/auth/first-access", {
     body: { email: admin, password: "temporary-pass-1" }
   });
-  assert.equal(again.status, 404);
+  assert.equal(again.status, 200);
+  assert.equal(again.data.exists, true);
+  const taken = await call("POST", "/api/auth/register", {
+    body: { username: admin, salt: b64(16), authKey: b64(32), keyBundle: "kb", setupToken: again.data.setupToken }
+  });
+  assert.equal(taken.status, 409);
+  const victimToken = (await call("POST", "/api/auth/first-access", {
+    body: { email: admin, password: "temporary-pass-1" }
+  })).data.setupToken;
+  const notMine = await call("POST", "/api/auth/reset", {
+    body: { username: "someone@example.com", salt: b64(16), authKey: b64(32), keyBundle: "kb", setupToken: victimToken }
+  });
+  assert.equal(notMine.status, 403);
+  await call("POST", "/api/sync/push", { token: reg.data.token, body: { items: [{ id: "adm", data: "x" }] } });
+  const reset = await call("POST", "/api/auth/reset", {
+    body: { username: admin, salt: b64(16), authKey: adminKey, keyBundle: "kb2", setupToken: again.data.setupToken }
+  });
+  assert.equal(reset.status, 200);
+  const adminToken = reset.data.token;
+  assert.equal((await call("GET", "/api/account", { token: reg.data.token })).status, 401);
+  const empty = await call("GET", "/api/sync/pull?since=0", { token: adminToken });
+  assert.equal(empty.data.items.length, 0);
 
   const me = await call("GET", "/api/account", { token: adminToken });
   assert.equal(me.data.isAdmin, true);

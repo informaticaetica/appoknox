@@ -384,7 +384,13 @@ export class AppoSync {
    * with `newPassword`. This device's notes are then uploaded to it.
    * Returns the new recovery key, to show once.
    */
-  async resetAccount(username: string, emailCode: string, newPassword: string) {
+  async resetAccount(
+    username: string,
+    emailCode: string,
+    newPassword: string,
+    /** The admin: a token from the server's temporary password instead. */
+    setupToken?: string
+  ) {
     username = normalizeEmail(username);
     const storage = this.db.storage();
     const salt = toBase64(randomBytes(16));
@@ -407,7 +413,7 @@ export class AppoSync {
         authKey: keys.authKey,
         recoveryAuthKey: recovery.authKey,
         keyBundle,
-        emailCode
+        ...(setupToken ? { setupToken } : { emailCode })
       }
     );
     // A fresh start: forget any journal this device followed before.

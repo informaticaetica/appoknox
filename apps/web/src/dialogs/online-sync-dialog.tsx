@@ -37,7 +37,13 @@ type OnlineSyncDialogProps = BaseDialogProps<OnlineSyncResult> & {
   /** Shown at the start (e.g. why the sign-in from the start screen failed). */
   initialError?: string;
   /** The admin's first access: create the account at once with this. */
-  firstAccess?: { email: string; password: string; setupToken: string };
+  firstAccess?: {
+    email: string;
+    password: string;
+    setupToken: string;
+    /** The admin account exists: start it again, empty (reset). */
+    exists?: boolean;
+  };
   /** Forgotten password, chosen on the start screen: reset at once. */
   autoReset?: { email: string; code: string; password: string };
   /** Gets the password that worked. */
@@ -112,8 +118,7 @@ export const OnlineSyncDialog = DialogManager.register(
     useEffect(() => {
       const first = props.firstAccess;
       if (!first) return;
-      db.appoSync
-        .signup(first.email, first.password, undefined, first.setupToken)
+      createWithToken(first, first.password)
         .then((result) => setRecoveryKey(result.recoveryKey))
         .catch((err) => {
           setError(err instanceof Error ? err.message : String(err));
@@ -257,12 +262,7 @@ export const OnlineSyncDialog = DialogManager.register(
               if (mode === "signup") {
                 const email = username.trim().toLowerCase();
                 if (firstAccess && firstAccess.email === email) {
-                  const result = await db.appoSync.signup(
-                    email,
-                    password,
-                    undefined,
-                    firstAccess.setupToken
-                  );
+                  const result = await createWithToken(firstAccess, password);
                   props.onPassword?.(password);
                   setRecoveryKey(result.recoveryKey);
                   setLoading(false);
@@ -297,19 +297,21 @@ export const OnlineSyncDialog = DialogManager.register(
             } catch (err) {
               // The admin's temporary password: the account is made now,
               // with a new password.
-              const setupToken =
+              const access =
                 mode === "login"
                   ? await checkFirstAccess(username, password)
                   : undefined;
-              if (setupToken) {
+              if (access) {
                 setFirstAccess({
                   email: username.trim().toLowerCase(),
                   password: "",
-                  setupToken
+                  ...access
                 });
                 setMode("signup");
                 setError(
-                  "First access: the temporary password can't be kept. Choose your own password."
+                  access.exists
+                    ? "Temporary password: the admin account starts again, empty, and its online journals are erased. Choose a new password."
+                    : "First access: the temporary password can't be kept. Choose your own password."
                 );
                 setLoading(false);
                 return;
@@ -455,6 +457,16 @@ export const OnlineSyncDialog = DialogManager.register(
     );
   }
 );
+
+/** The admin with the temporary password: new account, or a fresh start. */
+function createWithToken(
+  first: { email: string; setupToken: string; exists?: boolean },
+  password: string
+) {
+  return first.exists
+    ? db.appoSync.resetAccount(first.email, "", password, first.setupToken)
+    : db.appoSync.signup(first.email, password, undefined, first.setupToken);
+}
 
 export function showOnlineSyncDialog(
   mode: OnlineSyncMode,

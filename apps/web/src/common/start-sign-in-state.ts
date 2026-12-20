@@ -26,7 +26,14 @@ until the app has opened and signed in (see start-sign-in.ts).
 export type StartSignIn =
   | { kind: "login"; email: string; password: string }
   /** The admin's first access: the account is made with a new password. */
-  | { kind: "first"; email: string; password: string; setupToken: string }
+  | {
+      kind: "first";
+      email: string;
+      password: string;
+      setupToken: string;
+      /** The admin account exists (forgotten password): start it again. */
+      exists?: boolean;
+    }
   /** Forgotten password: the account starts again, empty (code by email). */
   | { kind: "reset"; email: string; password: string; code: string };
 
@@ -47,9 +54,12 @@ export function hasStartSignIn() {
   return !!pending;
 }
 
+export type FirstAccess = { setupToken: string; exists: boolean };
+
 /**
- * Asks the server whether this is the admin's first access with the
- * temporary password. Returns the setup token, or undefined.
+ * Asks the server whether this is the admin with the temporary password:
+ * first access, or (when the account exists) a forgotten password. Returns
+ * the setup token, or undefined.
  */
 export async function checkFirstAccess(email: string, password: string) {
   try {
@@ -59,8 +69,15 @@ export async function checkFirstAccess(email: string, password: string) {
       body: JSON.stringify({ email: email.trim().toLowerCase(), password })
     });
     if (!res.ok) return;
-    const data = (await res.json()) as { setupToken?: string };
-    return data.setupToken;
+    const data = (await res.json()) as {
+      setupToken?: string;
+      exists?: boolean;
+    };
+    if (!data.setupToken) return;
+    return {
+      setupToken: data.setupToken,
+      exists: !!data.exists
+    } as FirstAccess;
   } catch {
     return;
   }
