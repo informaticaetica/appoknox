@@ -124,7 +124,25 @@ export async function authenticate(db: D1Database, request: Request) {
     .bind(await sha256(match[1]), now())
     .first<User & { token_hash: string }>();
   if (!row) throw new HttpError(401, "unauthorized");
+  if (row.suspended)
+    throw new HttpError(403, "account_suspended", "This account is suspended.");
+  // "Last seen", for the admin; written at most every 10 minutes.
+  const t = now();
+  if (!row.last_seen || t - row.last_seen > 10 * 60 * 1000)
+    await db
+      .prepare(`UPDATE users SET last_seen = ? WHERE id = ?`)
+      .bind(t, row.id)
+      .run();
   return row;
+}
+
+/** Whether sign-ups are open: the env can close them, and so can the admin. */
+export async function registrationOpen(db: D1Database, env: Env) {
+  if (env.REGISTRATION_OPEN === "false") return false;
+  const row = await db
+    .prepare(`SELECT value FROM meta WHERE key = 'registration'`)
+    .first<{ value: string }>();
+  return row?.value !== "closed";
 }
 
 /**
@@ -183,9 +201,14 @@ export async function register(
   request: Request,
   waitUntil?: WaitUntil
 ) {
-  if (env.REGISTRATION_OPEN === "false")
-    throw new HttpError(403, "registration_closed");
   const body = await readJson(request, 16 * 1024);
+  // Closed sign-ups still let the admin make their own account.
+  if (body.setupToken === undefined && !(await registrationOpen(db, env)))
+    throw new HttpError(
+      403,
+      "registration_closed",
+      "New accounts are closed on this site."
+    );
   // New accounts are an e-mail address.
   const username = normalizeEmail(body.username);
   const salt = requireBase64(body.salt, "salt", 16, 32);
@@ -234,6 +257,10 @@ export async function register(
   if (!result) throw new HttpError(409, "username_taken");
   await recordAttempt(db, "reg:" + ip);
   const token = await createSession(db, result.id);
+  await db
+    .prepare(`UPDATE users SET last_seen = ? WHERE id = ?`)
+    .bind(now(), result.id)
+    .run();
   await queueAlert(env, request, waitUntil, "register", username);
 
   return json({ token }, 201);
@@ -284,7 +311,13 @@ export async function login(
     );
   }
 
+  if (user.suspended)
+    throw new HttpError(403, "account_suspended", "This account is suspended.");
   const token = await createSession(db, user.id);
+  await db
+    .prepare(`UPDATE users SET last_seen = ? WHERE id = ?`)
+    .bind(now(), user.id)
+    .run();
   await queueAlert(
     env,
     request,

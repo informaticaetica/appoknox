@@ -47,7 +47,9 @@ export type {
   AppoSyncState,
   OnlineJournal,
   SharedJournal,
-  JournalMember
+  JournalMember,
+  AdminUser,
+  AdminStats
 } from "./api/appo-sync/index.js";
 export { textBeforeMerge } from "./api/appo-sync/merger.js";
 export { sanitizeTag } from "./collections/tags.js";

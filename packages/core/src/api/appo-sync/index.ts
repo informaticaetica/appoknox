@@ -105,6 +105,35 @@ export type JournalMember = {
   code: string;
 };
 
+/** An account, as the admin's dashboard shows it (no content). */
+export type AdminUser = {
+  email: string;
+  createdAt: number;
+  lastSeen: number | null;
+  suspended: boolean;
+  isAdmin: boolean;
+  bytes: number;
+  journals: number;
+  items: number;
+  shares: number;
+  sharedWithMe: number;
+  sessions: number;
+};
+
+/** Totals for the admin's dashboard. */
+export type AdminStats = {
+  accounts: number;
+  newThisWeek: number;
+  activeThisWeek: number;
+  suspended: number;
+  journals: number;
+  bytes: number;
+  shares: number;
+  quota: number;
+  registrationOpen: boolean;
+  registrationLockedByEnv: boolean;
+};
+
 /** One journal (.appo) stored online in the account. */
 export type OnlineJournal = {
   id: string;
@@ -525,17 +554,47 @@ export class AppoSync {
   /** Admin only: every account, with what it stores (never its content). */
   async adminListUsers() {
     const state = await this.requireState();
-    const { users } = await this.request<{
-      users: {
-        email: string;
-        createdAt: number;
-        bytes: number;
-        journals: number;
-        shares: number;
-        isAdmin: boolean;
-      }[];
-    }>("GET", "/admin/users", undefined, state.token);
+    const { users } = await this.request<{ users: AdminUser[] }>(
+      "GET",
+      "/admin/users",
+      undefined,
+      state.token
+    );
     return users;
+  }
+
+  /** Admin only: totals for the dashboard. */
+  async adminStats() {
+    const state = await this.requireState();
+    return this.request<AdminStats>(
+      "GET",
+      "/admin/stats",
+      undefined,
+      state.token
+    );
+  }
+
+  /** Admin only: blocks (or unblocks) sign-in and sync for an account. */
+  async adminSuspendUser(email: string, suspended: boolean) {
+    const state = await this.requireState();
+    await this.request(
+      "POST",
+      "/admin/users/suspend",
+      { email, suspended },
+      state.token
+    );
+  }
+
+  /** Admin only: signs an account out on every device. */
+  async adminSignOutUser(email: string) {
+    const state = await this.requireState();
+    await this.request("POST", "/admin/users/signout", { email }, state.token);
+  }
+
+  /** Admin only: opens or closes new sign-ups. */
+  async adminSetRegistration(open: boolean) {
+    const state = await this.requireState();
+    await this.request("PUT", "/admin/registration", { open }, state.token);
   }
 
   /** Admin only: deletes an account and everything it stored. */

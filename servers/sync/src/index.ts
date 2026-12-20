@@ -72,6 +72,14 @@ export async function handleApi(
         return await admin.firstAccess(db, secret, env, request);
       case "GET /api/admin/users":
         return await admin.listUsers(db, env, request);
+      case "GET /api/admin/stats":
+        return await admin.stats(db, env, request);
+      case "POST /api/admin/users/suspend":
+        return await admin.suspendUser(db, env, request);
+      case "POST /api/admin/users/signout":
+        return await admin.signOutUser(db, env, request);
+      case "PUT /api/admin/registration":
+        return await admin.setRegistration(db, env, request);
       case "DELETE /api/admin/users":
         return await admin.deleteUser(db, env, request, url);
       case "POST /api/auth/login":

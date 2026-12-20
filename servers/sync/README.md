@@ -101,10 +101,16 @@ variables sign-up works without a code. `/api/health` shows `verifyEmail`.
 
 ## Optional: an admin account
 
-`ADMIN_EMAIL` names the admin (comma-separated for several). The admin can
-list accounts (e-mail, creation date, journals, space used) with
-`GET /api/admin/users` and delete one with `DELETE /api/admin/users?email=`.
-The admin cannot read any journal.
+`ADMIN_EMAIL` names the admin (comma-separated for several). The app shows
+the admin an **Admin dashboard** (button in the top bar): totals
+(`GET /api/admin/stats`), the accounts with creation date, last use, signed-in
+devices, journals, items and space (`GET /api/admin/users`), and actions:
+suspend or reactivate (`POST /api/admin/users/suspend`, blocks sign-in and
+sync and signs out everywhere), sign out everywhere
+(`POST /api/admin/users/signout`), delete (`DELETE /api/admin/users?email=`),
+and open or close new sign-ups (`PUT /api/admin/registration`;
+`REGISTRATION_OPEN=false` on Cloudflare still wins). The admin cannot read any
+journal.
 
 The admin account is created by its owner on first access: set the secret
 `ADMIN_TEMP_PASSWORD`, then on the app's start screen sign in with the admin

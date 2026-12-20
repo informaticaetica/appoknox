@@ -146,6 +146,16 @@ async function migrate(db: D1Database) {
       .prepare(sql)
       .run()
       .catch(() => undefined);
+  // v5: admin dashboard. When an account was last used; suspended accounts
+  // can't sign in or sync.
+  for (const sql of [
+    `ALTER TABLE users ADD COLUMN last_seen INTEGER`,
+    `ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0`
+  ])
+    await db
+      .prepare(sql)
+      .run()
+      .catch(() => undefined);
   // v3: when each item was last written, to show when a journal was saved.
   await db
     .prepare(`ALTER TABLE items ADD COLUMN updated_at INTEGER`)

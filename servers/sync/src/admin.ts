@@ -18,8 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 /*
 The site's administrator. ADMIN_EMAIL names the admin account (one or more
-addresses, comma-separated). The admin can list the accounts (e-mail,
-creation date, space used, number of journals) and delete an account. Like
+addresses, comma-separated). The admin's dashboard shows totals and the
+accounts (e-mail, creation date, last use, journals, space used), and can
+suspend, sign out or delete an account and open or close sign-ups. Like
 everyone else, the admin cannot read any journal: they are encrypted with
 keys that never reach the server.
 
@@ -32,7 +33,13 @@ The temporary password never becomes the account's password, and stops
 working once the account exists.
 */
 
-import { authenticate, ipKey, removeUser } from "./auth";
+import {
+  authenticate,
+  ipKey,
+  quota,
+  registrationOpen,
+  removeUser
+} from "./auth";
 import { D1Database, Env } from "./types";
 import { HttpError, hmac, json, normalizeEmail, readJson } from "./util";
 
@@ -121,26 +128,123 @@ async function requireAdmin(db: D1Database, env: Env, request: Request) {
   return user;
 }
 
-// GET /api/admin/users -> { users: [{ email, createdAt, bytes, journals, shares }] }
+// GET /api/admin/users -> { users: [...] } (never any journal content)
 export async function listUsers(db: D1Database, env: Env, request: Request) {
   await requireAdmin(db, env, request);
   const { results } = await db
     .prepare(
       `SELECT u.username AS email, u.created_at AS createdAt, u.bytes AS bytes,
+        u.last_seen AS lastSeen, u.suspended AS suspended,
         (SELECT COUNT(*) FROM spaces s WHERE s.user_id = u.id) AS journals,
-        (SELECT COUNT(*) FROM shares h WHERE h.owner_id = u.id) AS shares
-       FROM users u ORDER BY u.created_at DESC LIMIT 1000`
+        (SELECT COUNT(*) FROM items i WHERE i.user_id = u.id AND i.data IS NOT NULL) AS items,
+        (SELECT COUNT(*) FROM shares h WHERE h.owner_id = u.id) AS shares,
+        (SELECT COUNT(*) FROM shares h WHERE h.member_id = u.id AND h.status = 'accepted') AS sharedWithMe,
+        (SELECT COUNT(*) FROM sessions x WHERE x.user_id = u.id AND x.expires_at > ?) AS sessions
+       FROM users u ORDER BY u.created_at DESC LIMIT 2000`
     )
+    .bind(Date.now())
     .all<{
       email: string;
       createdAt: number;
       bytes: number;
+      lastSeen: number | null;
+      suspended: number;
       journals: number;
+      items: number;
       shares: number;
+      sharedWithMe: number;
+      sessions: number;
     }>();
   return json({
-    users: results.map((u) => ({ ...u, isAdmin: isAdmin(env, u.email) }))
+    users: results.map((u) => ({
+      ...u,
+      suspended: !!u.suspended,
+      isAdmin: isAdmin(env, u.email)
+    }))
   });
+}
+
+// GET /api/admin/stats -> totals for the dashboard
+export async function stats(db: D1Database, env: Env, request: Request) {
+  await requireAdmin(db, env, request);
+  const week = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const row = await db
+    .prepare(
+      `SELECT
+        (SELECT COUNT(*) FROM users) AS accounts,
+        (SELECT COUNT(*) FROM users WHERE created_at > ?) AS newThisWeek,
+        (SELECT COUNT(*) FROM users WHERE last_seen > ?) AS activeThisWeek,
+        (SELECT COUNT(*) FROM users WHERE suspended = 1) AS suspended,
+        (SELECT COALESCE(SUM(MAX(n, 1)), 0) FROM (SELECT (SELECT COUNT(*) FROM spaces s WHERE s.user_id = u.id) AS n FROM users u)) AS journals,
+        (SELECT COALESCE(SUM(bytes), 0) FROM users) AS bytes,
+        (SELECT COUNT(*) FROM shares WHERE status = 'accepted') AS shares`
+    )
+    .bind(week, week)
+    .first<Record<string, number>>();
+  return json({
+    ...row,
+    quota: quota(env),
+    registrationOpen: await registrationOpen(db, env),
+    registrationLockedByEnv: env.REGISTRATION_OPEN === "false"
+  });
+}
+
+async function findUser(db: D1Database, email: string) {
+  const row = await db
+    .prepare(`SELECT id, username FROM users WHERE username = ?`)
+    .bind(normalizeEmail(email))
+    .first<{ id: number; username: string }>();
+  if (!row) throw new HttpError(404, "no_such_user");
+  return row;
+}
+
+// POST /api/admin/users/suspend { email, suspended } -> blocks or unblocks
+// sign-in and sync; suspending also signs the account out everywhere.
+export async function suspendUser(db: D1Database, env: Env, request: Request) {
+  const admin = await requireAdmin(db, env, request);
+  const body = await readJson(request, 4 * 1024);
+  const user = await findUser(db, String(body.email || ""));
+  if (user.id === admin.id) throw new HttpError(400, "cannot_suspend_self");
+  const suspended = body.suspended === true;
+  await db.batch([
+    db
+      .prepare(`UPDATE users SET suspended = ? WHERE id = ?`)
+      .bind(suspended ? 1 : 0, user.id),
+    ...(suspended
+      ? [db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id)]
+      : [])
+  ]);
+  return json({ ok: true, suspended });
+}
+
+// POST /api/admin/users/signout { email } -> ends all its sessions
+export async function signOutUser(db: D1Database, env: Env, request: Request) {
+  const admin = await requireAdmin(db, env, request);
+  const body = await readJson(request, 4 * 1024);
+  const user = await findUser(db, String(body.email || ""));
+  // The admin's own current session stays.
+  await db
+    .prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`)
+    .bind(user.id, user.id === admin.id ? admin.token_hash : "")
+    .run();
+  return json({ ok: true });
+}
+
+// PUT /api/admin/registration { open } -> opens or closes new sign-ups
+export async function setRegistration(
+  db: D1Database,
+  env: Env,
+  request: Request
+) {
+  await requireAdmin(db, env, request);
+  const body = await readJson(request, 1024);
+  await db
+    .prepare(
+      `INSERT OR REPLACE INTO meta (key, value) VALUES ('registration', ?)`
+    )
+    .bind(body.open === false ? "closed" : "open")
+    .run();
+  return json({ ok: true, registrationOpen: await registrationOpen(db, env) });
 }
 
 // DELETE /api/admin/users?email= -> deletes that account and its data
