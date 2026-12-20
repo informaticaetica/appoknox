@@ -76,6 +76,54 @@ test("new accounts need the code sent to their e-mail", { skip }, async () => {
   assert.equal(again.status, 400);
 });
 
+test("forgotten password: the e-mail code resets the account, empty", { skip }, async () => {
+  const email = "reset" + randomBytes(4).toString("hex") + "@example.com";
+  const ip = "203.0.113." + (Date.now() % 250);
+  const call = (path, body, token, method = "POST") =>
+    fetch(BASE + path, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": ip,
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  const oldKey = b64(32);
+  const reg = await call("/api/auth/register", {
+    username: email, salt: b64(16), authKey: oldKey, keyBundle: "kb-old",
+    emailCode: await getCode(call, email)
+  });
+  assert.equal(reg.status, 201);
+  const oldToken = (await reg.json()).token;
+  const push = await call("/api/sync/push", { items: [{ id: "n1", data: "secret" }] }, oldToken);
+  assert.equal(push.status, 200);
+
+  const newKey = b64(32);
+  const reset = { username: email, salt: b64(16), authKey: newKey, keyBundle: "kb-new", recoveryAuthKey: b64(32) };
+  const noCode = await call("/api/auth/reset", reset);
+  assert.equal((await noCode.json()).error, "email_code_required");
+  const nobody = await call("/api/auth/reset", {
+    ...reset, username: "nobody" + email, emailCode: await getCode(call, "nobody" + email)
+  });
+  assert.equal(nobody.status, 404);
+  mails = [];
+  const ok = await call("/api/auth/reset", { ...reset, emailCode: await getCode(call, email) });
+  assert.equal(ok.status, 200);
+  const token = (await ok.json()).token;
+
+  // Old password and old sessions are gone; the online journal is empty.
+  assert.equal((await call("/api/auth/login", { username: email, authKey: oldKey })).status, 401);
+  assert.equal((await call("/api/sync/pull?since=0", undefined, oldToken, "GET")).status, 401);
+  const login = await call("/api/auth/login", { username: email, authKey: newKey });
+  assert.equal(login.status, 200);
+  assert.equal((await login.json()).keyBundle, "kb-new");
+  const pull = await (await call("/api/sync/pull?since=0", undefined, token, "GET")).json();
+  assert.equal(pull.items.length, 0);
+  const got = await waitForMail(2);
+  assert.ok(got.some((m) => /Password dimenticata/.test(m.text) && m.text.includes(email)));
+});
+
 test("health says alerts are on", { skip }, async () => {
   const r = await (await fetch(BASE + "/api/health")).json();
   assert.equal(r.alerts, true);

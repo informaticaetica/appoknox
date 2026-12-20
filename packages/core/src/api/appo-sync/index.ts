@@ -377,6 +377,46 @@ export class AppoSync {
     return { recoveryKey };
   }
 
+  /**
+   * Forgotten password and no recovery key: with the code e-mailed to the
+   * account, the server erases everything stored online (it can't be read
+   * without the old password anyway) and the account starts again, empty,
+   * with `newPassword`. This device's notes are then uploaded to it.
+   * Returns the new recovery key, to show once.
+   */
+  async resetAccount(username: string, emailCode: string, newPassword: string) {
+    username = normalizeEmail(username);
+    const storage = this.db.storage();
+    const salt = toBase64(randomBytes(16));
+    const keys = await deriveAccountKeys(storage, username, newPassword, salt);
+    const recoveryKey = generateRecoveryKey();
+    const recovery = await deriveRecoveryKeys(recoveryKey);
+    const dataKey = generateDataKey();
+    const keyBundle = await createKeyBundle(
+      storage,
+      dataKey,
+      keys.encKey,
+      recovery.encKey
+    );
+    const { token } = await this.request<{ token: string }>(
+      "POST",
+      "/auth/reset",
+      {
+        username,
+        salt,
+        authKey: keys.authKey,
+        recoveryAuthKey: recovery.authKey,
+        keyBundle,
+        emailCode
+      }
+    );
+    // A fresh start: forget any journal this device followed before.
+    await this.setState({ username, token, dataKey, seq: 0, pushAll: true });
+    await this.ensureKeyPair();
+    this.startTimers();
+    return { recoveryKey };
+  }
+
   /** Signs in to an existing account on this device. */
   async login(username: string, password: string) {
     username = normalizeUsername(username);

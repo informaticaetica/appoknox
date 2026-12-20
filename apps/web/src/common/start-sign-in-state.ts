@@ -26,7 +26,9 @@ until the app has opened and signed in (see start-sign-in.ts).
 export type StartSignIn =
   | { kind: "login"; email: string; password: string }
   /** The admin's first access: the account is made with a new password. */
-  | { kind: "first"; email: string; password: string; setupToken: string };
+  | { kind: "first"; email: string; password: string; setupToken: string }
+  /** Forgotten password: the account starts again, empty (code by email). */
+  | { kind: "reset"; email: string; password: string; code: string };
 
 let pending: StartSignIn | undefined;
 
@@ -62,4 +64,27 @@ export async function checkFirstAccess(email: string, password: string) {
   } catch {
     return;
   }
+}
+
+/**
+ * Sends a verification code to `email`. Returns false when the server
+ * doesn't send codes (then a forgotten password can't be reset by email).
+ */
+export async function sendStartCode(email: string) {
+  let res: Response;
+  try {
+    res = await fetch("/api/auth/email-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim().toLowerCase() })
+    });
+  } catch {
+    throw new Error("Could not reach the server. Check your connection.");
+  }
+  const data = (await res.json().catch(() => ({}))) as {
+    required?: boolean;
+    message?: string;
+  };
+  if (!res.ok) throw new Error(data.message || `Server error (${res.status})`);
+  return !!data.required;
 }

@@ -40,6 +40,11 @@ export async function runStartSignIn() {
     result = await showOnlineSyncDialog("signup", {
       firstAccess: job
     });
+  } else if (job.kind === "reset") {
+    result = await showOnlineSyncDialog("reset", {
+      autoReset: job,
+      onPassword: (p) => (password = p)
+    });
   } else {
     try {
       await db.appoSync.login(job.email, job.password);

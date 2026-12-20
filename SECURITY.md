@@ -36,6 +36,10 @@ You can turn on **online sync** in Settings → Online sync, and turn it off aga
 1. Your account name is your **e-mail address** (it is how others find you to share a journal; it is not used for password resets) and you pick an **online password**. The password never leaves your device: Argon2id (64 MiB) and HKDF turn it into an *auth key*, which is sent to sign in, and an *encryption key*, which is not.
 2. A random 256-bit **data key** encrypts every synced item (entries, notebooks, tags, settings), together with its type, before upload. The server stores it only wrapped by your encryption key and by your **recovery key**.
 3. The **recovery key** is shown once when you create the account. With it you can set a new password if you forget yours. Without the password *and* the recovery key, nobody can open the online copy, including us.
+
+   **Forgotten password and no recovery key.** "Forgot password?" sends a 6-digit code to the account's e-mail (only when the site sends e-mail codes). With that code the server erases everything the account stored online (it is encrypted with the lost password, so nobody can read it anyway) and the account starts again, empty, with a new password and a new recovery key. Shared journals the account owned are erased too; journals others shared with it must be shared again.
+
+   **Forgotten device passphrase.** It cannot be recovered. "Forgot your passphrase?" on the unlock screen erases every journal on that device (databases, files, keys) and goes back to the start screen. Online journals are not touched: sign in again to download them.
 4. Item ids are hashed with a key derived from the data key, so the server can't even tell which items belong together.
 5. The sync server runs on the same site (`/api`), so the Content-Security-Policy stays `connect-src 'self'`.
 
