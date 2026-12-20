@@ -68,6 +68,8 @@ export async function handleApi(
           request,
           await auth.ipKey(request, secret)
         );
+      case "POST /api/auth/reset":
+        return await auth.resetAccount(db, secret, env, request, waitUntil);
       case "POST /api/auth/first-access":
         return await admin.firstAccess(db, secret, env, request);
       case "GET /api/admin/users":

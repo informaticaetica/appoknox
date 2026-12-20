@@ -26,6 +26,7 @@ import { register as registerStreamSaver } from "./utils/stream-saver/mitm";
 import { ThemeDark, ThemeLight, themeToCSS } from "@notesnook/theme";
 import Config from "./utils/config";
 import { initLocale } from "./common/locale";
+import { runPendingDeviceReset } from "./common/device-reset";
 
 const colorScheme = JSON.parse(
   window.localStorage.getItem("colorScheme") || '"light"'
@@ -43,13 +44,16 @@ if (theme) {
   if (stylesheet) stylesheet.innerHTML = css;
 } else stylesheet?.remove();
 
-initLocale().then(() => {
-  performance.mark("import:root");
-  import("./root").then(({ startApp }) => {
-    performance.mark("start:app");
-    startApp();
+runPendingDeviceReset()
+  .catch((e) => console.error("device reset failed", e))
+  .then(() => initLocale())
+  .then(() => {
+    performance.mark("import:root");
+    import("./root").then(({ startApp }) => {
+      performance.mark("start:app");
+      startApp();
+    });
   });
-});
 
 if (!IS_DESKTOP_APP) {
   //   logger.info("Initializing service worker...");

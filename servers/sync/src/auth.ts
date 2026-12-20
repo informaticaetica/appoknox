@@ -27,7 +27,7 @@ the device, so the server cannot decrypt anything.
 */
 
 import { WaitUntil, queueAlert } from "./alerts";
-import { checkCode } from "./verify";
+import { checkCode, verificationEnabled } from "./verify";
 import { checkSetupToken, isAdmin } from "./admin";
 import { D1Database, Env, User } from "./types";
 import {
@@ -266,6 +266,72 @@ export async function register(
   return json({ token }, 201);
 }
 
+// POST /api/auth/reset  { username, emailCode, salt, authKey, keyBundle,
+//                         recoveryAuthKey }
+// Forgotten password and no recovery key: the code sent to the account's
+// e-mail proves the address is theirs. Everything stored online is erased,
+// because it is encrypted with the lost password and can't be read anyway,
+// and the account starts again, empty, with the new password.
+export async function resetAccount(
+  db: D1Database,
+  secret: string,
+  env: Env,
+  request: Request,
+  waitUntil?: WaitUntil
+) {
+  if (!verificationEnabled(env))
+    throw new HttpError(
+      400,
+      "reset_unavailable",
+      "This site can't send e-mail codes yet, so a forgotten password can't be reset here. Ask the administrator to delete your account, then create it again."
+    );
+  const body = await readJson(request, 16 * 1024);
+  const username = normalizeEmail(body.username);
+  const salt = requireBase64(body.salt, "salt", 16, 32);
+  const authKey = requireBase64(body.authKey, "authKey", 32, 64);
+  const keyBundle = requireString(body.keyBundle, "keyBundle", MAX_KEY_BUNDLE);
+  const [recoveryVerifier, recoverySalt] = await recoveryColumns(
+    body.recoveryAuthKey
+  );
+  await checkCode(db, secret, env, username, body.emailCode);
+  const user = await db
+    .prepare(`SELECT * FROM users WHERE username = ?`)
+    .bind(username)
+    .first<User>();
+  if (!user)
+    throw new HttpError(
+      404,
+      "no_account",
+      "There is no account with this e-mail."
+    );
+  if (user.suspended)
+    throw new HttpError(403, "account_suspended", "This account is suspended.");
+
+  await removeUserData(db, env, user.id);
+  const serverSalt = randomBase64(16);
+  await db
+    .prepare(
+      `UPDATE users SET salt = ?, verifier = ?, server_salt = ?, key_bundle = ?,
+         recovery_verifier = ?, recovery_server_salt = ?,
+         public_key = NULL, private_key_box = NULL, last_seen = ?
+       WHERE id = ?`
+    )
+    .bind(
+      salt,
+      await verifier(serverSalt, authKey),
+      serverSalt,
+      keyBundle,
+      recoveryVerifier,
+      recoverySalt,
+      now(),
+      user.id
+    )
+    .run();
+  const token = await createSession(db, user.id);
+  await queueAlert(env, request, waitUntil, "reset", username);
+  return json({ token });
+}
+
 // POST /api/auth/login     { username, authKey }
 // POST /api/auth/recover   { username, recoveryAuthKey }
 // Both return a session and the key bundle. After a recovery sign-in the
@@ -476,6 +542,12 @@ export async function deleteAccount(
 
 /** Deletes an account and everything it stored, files included. */
 export async function removeUser(db: D1Database, env: Env, userId: number) {
+  await removeUserData(db, env, userId);
+  await db.prepare(`DELETE FROM users WHERE id = ?`).bind(userId).run();
+}
+
+/** Erases what an account stored (journals, files, shares, sessions). */
+async function removeUserData(db: D1Database, env: Env, userId: number) {
   if (env.FILES) {
     const files = await db
       .prepare(`SELECT id FROM files WHERE user_id = ?`)
@@ -492,8 +564,7 @@ export async function removeUser(db: D1Database, env: Env, userId: number) {
     db
       .prepare(`DELETE FROM shares WHERE owner_id = ? OR member_id = ?`)
       .bind(userId, userId),
-    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(userId),
-    db.prepare(`DELETE FROM users WHERE id = ?`).bind(userId)
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(userId)
   ]);
 }
 

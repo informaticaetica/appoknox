@@ -26,9 +26,11 @@ import { checkFirstAccess } from "../common/start-sign-in-state";
 import { writeToClipboard } from "../utils/clipboard";
 import { showToast } from "../utils/toast";
 
-export type OnlineSyncMode = "signup" | "login" | "recover";
+export type OnlineSyncMode = "signup" | "login" | "recover" | "reset";
+/** How the dialog ended: a reset ends like a new account. */
+export type OnlineSyncResult = Exclude<OnlineSyncMode, "reset"> | false;
 
-type OnlineSyncDialogProps = BaseDialogProps<OnlineSyncMode | false> & {
+type OnlineSyncDialogProps = BaseDialogProps<OnlineSyncResult> & {
   mode: OnlineSyncMode;
   /** Fills in the e-mail. */
   email?: string;
@@ -36,6 +38,8 @@ type OnlineSyncDialogProps = BaseDialogProps<OnlineSyncMode | false> & {
   initialError?: string;
   /** The admin's first access: create the account at once with this. */
   firstAccess?: { email: string; password: string; setupToken: string };
+  /** Forgotten password, chosen on the start screen: reset at once. */
+  autoReset?: { email: string; code: string; password: string };
   /** Gets the password that worked. */
   onPassword?: (password: string) => void;
 };
@@ -63,6 +67,12 @@ const TEXT: Record<
     description:
       "Enter the recovery key you saved when you created the account, and choose a new password. Your other devices will be signed out.",
     submit: "Reset password"
+  },
+  reset: {
+    title: "Start over without the recovery key",
+    description:
+      "Your online journals are encrypted with your old password, so without it or the recovery key nobody can read them, not even us. You can erase them and start your account again, empty, with a new password. We send a code to your email to check it's you. The notes on this device are kept and uploaded to the new account.",
+    submit: "Erase and start over"
   }
 };
 
@@ -71,14 +81,33 @@ export const OnlineSyncDialog = DialogManager.register(
     const { onClose } = props;
     const [mode, setMode] = useState<OnlineSyncMode>(props.mode);
     const [error, setError] = useState<string | undefined>(props.initialError);
-    const [loading, setLoading] = useState(!!props.firstAccess);
+    const [loading, setLoading] = useState(
+      !!props.firstAccess || !!props.autoReset
+    );
     const [recoveryKey, setRecoveryKey] = useState<string>();
     const [saved, setSaved] = useState(false);
-    /** The address a verification code was sent to (sign-up only). */
-    const [codeSentTo, setCodeSentTo] = useState<string>();
+    /** Reset: the person ticked that the online journals will be erased. */
+    const [understood, setUnderstood] = useState(!!props.autoReset);
+    /** The address a verification code was sent to (sign-up and reset). */
+    const [codeSentTo, setCodeSentTo] = useState<string | undefined>(
+      props.autoReset?.email
+    );
     /** The admin's first access, found when signing in failed. */
     const [firstAccess, setFirstAccess] = useState(props.firstAccess);
     const text = TEXT[mode];
+
+    useEffect(() => {
+      const job = props.autoReset;
+      if (!job) return;
+      db.appoSync
+        .resetAccount(job.email, job.code, job.password)
+        .then((result) => setRecoveryKey(result.recoveryKey))
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : String(err));
+          setLoading(false);
+        });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
       const first = props.firstAccess;
@@ -103,7 +132,7 @@ export const OnlineSyncDialog = DialogManager.register(
           positiveButton={{
             text: "Done",
             disabled: !saved,
-            onClick: () => onClose(mode)
+            onClick: () => onClose(mode === "reset" ? "signup" : mode)
           }}
         >
           <Text
@@ -175,9 +204,12 @@ export const OnlineSyncDialog = DialogManager.register(
         positiveButton={{
           form: "onlineSyncForm",
           type: "submit",
-          text: mode === "signup" && !codeSentTo ? "Continue" : text.submit,
+          text:
+            (mode === "signup" || mode === "reset") && !codeSentTo
+              ? "Continue"
+              : text.submit,
           loading,
-          disabled: loading
+          disabled: loading || (mode === "reset" && !understood)
         }}
         negativeButton={{ text: "Cancel", onClick: () => onClose(false) }}
       >
@@ -201,6 +233,27 @@ export const OnlineSyncDialog = DialogManager.register(
                   throw new Error("The passwords do not match.");
               }
               setLoading(true);
+              if (mode === "reset") {
+                const email = username.trim().toLowerCase();
+                if (codeSentTo !== email) {
+                  if (!(await db.appoSync.sendEmailCode(email)))
+                    throw new Error(
+                      "This site can't send email codes yet, so a forgotten password can't be reset here. Ask the administrator to delete your account, then create it again."
+                    );
+                  setCodeSentTo(email);
+                  setLoading(false);
+                  return;
+                }
+                const result = await db.appoSync.resetAccount(
+                  email,
+                  get("emailCode"),
+                  password
+                );
+                props.onPassword?.(password);
+                setRecoveryKey(result.recoveryKey);
+                setLoading(false);
+                return;
+              }
               if (mode === "signup") {
                 const email = username.trim().toLowerCase();
                 if (firstAccess && firstAccess.email === email) {
@@ -269,9 +322,9 @@ export const OnlineSyncDialog = DialogManager.register(
           <Field
             id="username"
             name="username"
-            defaultValue={props.email}
+            defaultValue={props.email || props.autoReset?.email}
             label="Email"
-            type={mode === "signup" ? "email" : "text"}
+            type={mode === "signup" || mode === "reset" ? "email" : "text"}
             autoFocus
             required
             autoComplete="username"
@@ -318,7 +371,7 @@ export const OnlineSyncDialog = DialogManager.register(
               sx={{ mt: 1 }}
             />
           )}
-          {mode === "signup" && codeSentTo && (
+          {(mode === "signup" || mode === "reset") && codeSentTo && (
             <Field
               id="emailCode"
               name="emailCode"
@@ -331,6 +384,24 @@ export const OnlineSyncDialog = DialogManager.register(
               helpText={`We sent a 6-digit code to ${codeSentTo}. It expires in 15 minutes. Not there? Check spam, or change the address to get a new one.`}
               sx={{ mt: 1 }}
             />
+          )}
+          {mode === "reset" && (
+            <Label
+              mt={2}
+              sx={{
+                alignItems: "center",
+                fontSize: "body",
+                color: "paragraph"
+              }}
+            >
+              <Checkbox
+                id="reset-understood"
+                checked={understood}
+                onChange={(e) => setUnderstood(e.currentTarget.checked)}
+                sx={{ mr: "small", width: 18, height: 18 }}
+              />
+              I understand: my online journals will be erased for good
+            </Label>
           )}
           {error && (
             <Text mt={1} variant="error" data-test-id="online-sync-error">
@@ -363,6 +434,19 @@ export const OnlineSyncDialog = DialogManager.register(
                 onClick={() => setMode("recover")}
               >
                 Forgot password?
+              </Button>
+            )}
+            {mode === "recover" && (
+              <Button
+                id="no-recovery-key"
+                variant="anchor"
+                type="button"
+                onClick={() => {
+                  setCodeSentTo(undefined);
+                  setMode("reset");
+                }}
+              >
+                I don't have the recovery key
               </Button>
             )}
           </Flex>

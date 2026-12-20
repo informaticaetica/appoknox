@@ -596,6 +596,16 @@ test("changing the account name to an e-mail address", async () => {
   );
 });
 
+test("password reset by e-mail is off without e-mail codes", async () => {
+  const health = await call("GET", "/api/health");
+  if (health.data.verifyEmail) return;
+  const r = await call("POST", "/api/auth/reset", {
+    body: { username: "x@example.com", salt: b64(16), authKey: b64(32), keyBundle: "kb", emailCode: "123456" }
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.data.error, "reset_unavailable");
+});
+
 // Needs the server started with ADMIN_EMAIL=admin@example.com and
 // ADMIN_TEMP_PASSWORD=temporary-pass-1 (as `npm run dev` does).
 test("admin: first access with the temporary password, then accounts list", async () => {
