@@ -84,8 +84,10 @@ The tables are created automatically on first use.
 3. Open the Pages project → **Settings → Bindings** and add:
    * D1 database, variable name `DB`, the database from step 1
    * R2 bucket, variable name `FILES`, the bucket from step 2
-4. Redeploy (or push to the production branch).
-5. Check `https://<your-site>/api/health`: it should show `"sync": true`.
+4. Open **Settings → Runtime → Compatibility flags** and add
+   `nodejs_compat` (Better Auth needs it).
+5. Redeploy (or push to the production branch).
+6. Check `https://<your-site>/api/health`: it should show `"sync": true`.
 
 Without the `DB` binding the app still works in local-only mode, and
 `/api/*` answers `503 sync_not_configured`.
@@ -154,6 +156,30 @@ Privacy trade-off: with alerts on, every unlock makes the app call the
 site's own server once, so the server (and Resend) learn the IP and time of
 each unlock. Nothing is sent when alerts are off, or when the device is
 offline, and the unlock never waits for it.
+
+## Accounts on Better Auth (moving over)
+
+Accounts are moving to [Better Auth](https://better-auth.com), an MIT
+library, in four steps (see `src/better-auth.ts`):
+
+1. **Now:** Better Auth runs at `/api/auth/*` beside the older endpoints,
+   with its own tables in the same D1 database (`user`, `session`,
+   `account`, `verification`, `twoFactor`, `rateLimit`). Every existing
+   account with an e-mail address is copied there as it is, so it can sign
+   in at `/api/auth/sign-in/email` and use the session cookie (httpOnly,
+   SameSite=Strict) on all the sync endpoints. The older tables are still
+   the source of truth, so only sign-in, sign-out, sessions, two-step
+   sign-in (TOTP) and the admin's read-only views are open. The admin role
+   comes from `ADMIN_EMAIL`. Telemetry is off.
+2. The app signs in, signs up and resets passwords through Better Auth
+   (e-mail links via Resend and `MAIL_FROM`).
+3. The `/hq` panel uses Better Auth's admin tools; the temporary admin
+   password goes away.
+4. The older sign-in code is removed.
+
+The password Better Auth stores is the Argon2-derived auth key, never the
+real password, so the end-to-end encryption does not change. Optional:
+`SIGNIN_PER_15MIN` (default 10) limits sign-in attempts per IP.
 
 ## Develop and test
 

@@ -51,6 +51,8 @@ What the sync server **can** see: your e-mail address, who you share journals wi
 
 **Shared journals.** You can share an online journal with other accounts, by e-mail, as *read only* or *read and write*. A shared journal has its own random key. It is sealed (ECDH P-256 + AES-GCM) to each member's public key, so the server never has it. Each account shows a **security code** (Settings → Storage and sync); comparing codes with the other person, by phone or in person, proves that the server did not swap the keys. Removing a member gives the journal a new key, so they can't read what is written afterwards; a copy already on their device stays there. Read-only members are enforced by the server, which refuses their uploads.
 
+**Sign-in library.** Accounts are moving to [Better Auth](https://better-auth.com), an open source (MIT) sign-in library, running on the same server. It only ever sees the auth key, never your password or the encryption key, so it can't read journals either. Its sessions are cookies that page scripts can't read (httpOnly) and other sites can't send (SameSite=Strict); it rate-limits sign-in attempts and offers two-step sign-in with an authenticator app. Its usage reporting (telemetry) is turned off.
+
 **E-mail verification and admin.** The site can require a code sent to your e-mail before an account is created. The site's admin can see the list of accounts (e-mail, date, number of journals, space used) and delete an account, but, like the server, cannot read any journal.
 
 Attachments (images, files) are not synced yet; they stay on the device where you added them.

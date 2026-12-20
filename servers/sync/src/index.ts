@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import * as alerts from "./alerts";
 import * as auth from "./auth";
+import * as betterAuth from "./better-auth";
 import { init } from "./db";
 import * as files from "./files";
 import * as spaces from "./spaces";
@@ -54,6 +55,8 @@ export async function handleApi(
 
     const secret = await init(env.DB);
     const db = env.DB!;
+    betterAuth.useAuthEnv(db, env, secret);
+    await betterAuth.ensureAuthAccounts(db, env);
 
     switch (`${method} ${path}`) {
       case "GET /api/auth/params":
@@ -129,6 +132,10 @@ export async function handleApi(
       case "GET /api/spaces":
         return await spaces.list(db, request);
     }
+
+    // Everything else under /api/auth/ is Better Auth (see better-auth.ts).
+    if (path.startsWith("/api/auth/"))
+      return await betterAuth.handleAuth(request, path);
 
     const space = /^\/api\/spaces\/([^/]+)$/.exec(path);
     if (space) {
