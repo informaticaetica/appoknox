@@ -129,11 +129,11 @@ export const OnlineSyncSettings: SettingsGroup[] = [
       },
       {
         key: "online-sync-mode",
-        title: "Local only",
+        title: "Not online yet",
         keywords: ["sync", "online", "account", "local", "sign in", "login"],
         description: () =>
           useOnlineSyncStore.getState().available
-            ? "Your journal is only on this device. Create an account or sign in to sync it, end-to-end encrypted, with your other devices."
+            ? "Journals live online. This one is still only on this device: sign in or create an account to put it online, end-to-end encrypted."
             : "Your journal is only on this device. Online sync is not set up on this server.",
         onStateChange: (listener) =>
           useOnlineSyncStore.subscribe((s) => s.available, listener),
@@ -362,7 +362,9 @@ export const OnlineSyncSettings: SettingsGroup[] = [
         title: "Switch back to local only",
         description:
           "Stops syncing on this device and signs out. Your notes stay on this device, and the online copy stays on the server until you delete the account.",
-        isHidden: () => !isSignedIn(),
+        // Journals live online: only offered when the server has no sync.
+        isHidden: () =>
+          !isSignedIn() || useOnlineSyncStore.getState().available,
         components: [
           {
             type: "button",
