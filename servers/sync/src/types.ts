@@ -100,4 +100,7 @@ export interface User {
   /** For sharing: the user's public key, and private key wrapped on the device. */
   public_key: string | null;
   private_key_box: string | null;
+  last_seen: number | null;
+  /** 1 when the admin suspended the account. */
+  suspended: number;
 }

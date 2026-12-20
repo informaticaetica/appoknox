@@ -42,6 +42,7 @@ export function JournalBar() {
   const sessionExpired = useOnlineSyncStore((s) => s.sessionExpired);
   const owner = useOnlineSyncStore((s) => s.owner);
   const role = useOnlineSyncStore((s) => s.role);
+  const isAdmin = useOnlineSyncStore((s) => s.isAdmin);
   const syncState = useAppStore((s) => s.syncStatus.key);
   const mode = useJournalMode();
   if (!loaded) return null;
@@ -150,6 +151,33 @@ export function JournalBar() {
           {label}
         </Text>
       </Button>
+      {isAdmin && (
+        <Button
+          id="admin-dashboard-button"
+          variant="secondary"
+          title="Admin dashboard: accounts and sign-ups"
+          onClick={async () => {
+            const { AdminAccountsDialog } = await import(
+              "../../dialogs/admin-accounts-dialog"
+            );
+            await AdminAccountsDialog.show({});
+          }}
+          sx={{
+            py: "2px",
+            px: 2,
+            borderRadius: 100,
+            minWidth: 0,
+            flexShrink: 0,
+            border: "1px solid #edc16b",
+            bg: "transparent",
+            color: "#edc16b",
+            fontSize: "subBody",
+            ":hover": { bg: "rgba(255,255,255,0.12) !important" }
+          }}
+        >
+          Admin
+        </Button>
+      )}
       <Text
         id="appo-version"
         title={`Appojournal ${appoVersionLabel()} «${appoCodename() ?? ""}»`}
