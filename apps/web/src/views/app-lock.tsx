@@ -48,6 +48,7 @@ import {
   setStartSignIn
 } from "../common/start-sign-in-state";
 import { requestDeviceReset } from "../common/device-reset";
+import { L } from "../common/start-text";
 
 export const MIN_PASSPHRASE_LENGTH = 10;
 
@@ -301,8 +302,19 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
           mt={3}
           onClick={() => setForgot(true)}
         >
-          Forgot your passphrase?
+          {L("Forgot your passphrase?", "Hai dimenticato la passphrase?")}
         </Button>
+        <Text
+          variant="subBody"
+          id="unlock-other-person"
+          mt={3}
+          sx={{ textAlign: "center", maxWidth: 440, px: 2 }}
+        >
+          {L(
+            "Not your journal? This browser already keeps someone else's. Open a private window to sign in with your own account.",
+            "Non è il tuo diario? Questo browser contiene già quello di un'altra persona. Apri una finestra in incognito per entrare con il tuo account."
+          )}
+        </Text>
         <VersionInfo />
       </Flex>
     );
@@ -316,7 +328,12 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
  * nothing on this device can be read without it.
  */
 function SetupPassphrase() {
-  const [mode, setMode] = useState<"new" | "signin">("new");
+  const [mode, setMode] = useState<"signin" | "signup" | "new">("signin");
+  const tabs: { id: typeof mode; label: string }[] = [
+    { id: "signin", label: L("Sign in", "Accedi") },
+    { id: "signup", label: L("Create an account", "Crea un account") },
+    { id: "new", label: L("Only on this device", "Solo su questo dispositivo") }
+  ];
   return (
     <Flex
       sx={{
@@ -331,34 +348,68 @@ function SetupPassphrase() {
         py: 3
       }}
     >
-      <Lock size={80} sx={{ opacity: 0.2 }} />
+      <img
+        src="/favicon.svg"
+        alt=""
+        width={72}
+        height={72}
+        style={{ borderRadius: 16 }}
+      />
+      <Text
+        variant="heading"
+        id="start-welcome"
+        sx={{ fontSize: 26, textAlign: "center", px: 2 }}
+      >
+        {L("Welcome to Appojournal", "Benvenuto in Appojournal")}
+      </Text>
+      <Text
+        variant="body"
+        sx={{
+          textAlign: "center",
+          color: "var(--paragraph-secondary)",
+          maxWidth: 480,
+          px: 2
+        }}
+      >
+        {L(
+          "Your private journal, encrypted on your device. Sign in from any computer or phone to find it again.",
+          "Il tuo diario privato, cifrato sul tuo dispositivo. Accedi da qualsiasi computer o telefono per ritrovarlo."
+        )}
+      </Text>
       <Flex
+        role="tablist"
         sx={{
           gap: 1,
           p: 1,
           bg: "var(--background-secondary)",
-          borderRadius: 100,
-          mt: 2
+          borderRadius: 20,
+          mt: 1,
+          flexWrap: "wrap",
+          justifyContent: "center",
+          mx: 2
         }}
       >
-        <Button
-          id="start-new"
-          variant={mode === "new" ? "accent" : "secondary"}
-          sx={{ borderRadius: 100, px: 3 }}
-          onClick={() => setMode("new")}
-        >
-          New on this device
-        </Button>
-        <Button
-          id="start-signin"
-          variant={mode === "signin" ? "accent" : "secondary"}
-          sx={{ borderRadius: 100, px: 3 }}
-          onClick={() => setMode("signin")}
-        >
-          Sign in with email and password
-        </Button>
+        {tabs.map((tab) => (
+          <Button
+            key={tab.id}
+            id={`start-${tab.id}`}
+            role="tab"
+            aria-selected={mode === tab.id}
+            variant={mode === tab.id ? "accent" : "secondary"}
+            sx={{ borderRadius: 100, px: 3 }}
+            onClick={() => setMode(tab.id)}
+          >
+            {tab.label}
+          </Button>
+        ))}
       </Flex>
-      {mode === "new" ? <NewPassphrase /> : <StartSignIn />}
+      {mode === "signin" ? (
+        <StartSignIn />
+      ) : mode === "signup" ? (
+        <StartSignUp onSignIn={() => setMode("signin")} />
+      ) : (
+        <NewPassphrase />
+      )}
       <VersionInfo />
     </Flex>
   );
@@ -407,11 +458,9 @@ function StartSignInForm(props: { onForgot: () => void }) {
       if (first) {
         const password = newRef.current?.value || "";
         if (password.length < MIN_PASSPHRASE_LENGTH)
-          return setError(
-            `Use at least ${MIN_PASSPHRASE_LENGTH} characters. A few random words work well.`
-          );
+          return setError(tooShort());
         if (password !== confirmRef.current?.value)
-          return setError("The passwords don't match.");
+          return setError(L("The passwords don't match.", "Le password non coincidono."));
         setBusy(true);
         setStartSignIn({ kind: "first", password, ...first });
         await lockDeviceWith(password);
@@ -420,7 +469,9 @@ function StartSignInForm(props: { onForgot: () => void }) {
       const email = (emailRef.current?.value || "").trim().toLowerCase();
       const password = passwordRef.current?.value || "";
       if (!email || !password)
-        return setError("Enter your email and password.");
+        return setError(
+          L("Enter your email and password.", "Scrivi email e password.")
+        );
       setBusy(true);
       const access = await checkFirstAccess(email, password);
       if (access) {
@@ -430,7 +481,7 @@ function StartSignInForm(props: { onForgot: () => void }) {
         return;
       }
       if (password.length < MIN_PASSPHRASE_LENGTH)
-        throw new Error("Wrong email or password.");
+        throw new Error(L("Wrong email or password.", "Email o password errata."));
       setStartSignIn({ kind: "login", email, password });
       await lockDeviceWith(password);
     } catch (e) {
@@ -446,7 +497,9 @@ function StartSignInForm(props: { onForgot: () => void }) {
   return (
     <>
       <Text variant="heading" mt={2} sx={{ fontSize: 30, textAlign: "center" }}>
-        {first ? "Choose your new password" : "Sign in"}
+        {first
+          ? L("Choose your new password", "Scegli la tua nuova password")
+          : L("Sign in", "Accedi")}
       </Text>
       <Text
         variant="body"
@@ -463,7 +516,10 @@ function StartSignInForm(props: { onForgot: () => void }) {
           ? first.exists
             ? `Temporary password for ${first.email}: the admin account starts again, empty. Its online journals are erased. Choose a new password; it also locks this device. You will get a new recovery key to save.`
             : `First access for ${first.email}: the temporary password can't be kept. Choose your own; it also locks this device. You will get a recovery key to save.`
-          : "Your online journals, end-to-end encrypted. Your password also locks this device, so it is the only one to remember."}
+          : L(
+              "Your online journals, end-to-end encrypted. Your password also locks this device, so it is the only one to remember.",
+              "I tuoi diari online, cifrati end-to-end. La password chiude anche questo dispositivo: è l'unica da ricordare."
+            )}
       </Text>
       {busy ? (
         <Loading />
@@ -476,7 +532,7 @@ function StartSignInForm(props: { onForgot: () => void }) {
             required
             autoComplete="new-password"
             sx={{ width: ["95%", "95%", "25%"] }}
-            placeholder="New password"
+            placeholder={L("New password", "Nuova password")}
             type="password"
           />
           <Field
@@ -485,7 +541,7 @@ function StartSignInForm(props: { onForgot: () => void }) {
             required
             autoComplete="new-password"
             sx={{ width: ["95%", "95%", "25%"] }}
-            placeholder="Repeat new password"
+            placeholder={L("Repeat new password", "Ripeti la nuova password")}
             type="password"
             onKeyUp={onEnter}
           />
@@ -495,7 +551,7 @@ function StartSignInForm(props: { onForgot: () => void }) {
             sx={{ borderRadius: 100, px: 30 }}
             onClick={submit}
           >
-            Save password and continue
+            {L("Save password and continue", "Salva la password e continua")}
           </Button>
         </>
       ) : (
@@ -528,18 +584,11 @@ function StartSignInForm(props: { onForgot: () => void }) {
             sx={{ borderRadius: 100, px: 30 }}
             onClick={submit}
           >
-            Sign in
+            {L("Sign in", "Accedi")}
           </Button>
           <Button id="start-forgot" variant="anchor" onClick={props.onForgot}>
-            Forgot password?
+            {L("Forgot password?", "Password dimenticata?")}
           </Button>
-          <Text
-            variant="subBody"
-            sx={{ textAlign: "center", maxWidth: 420, px: 2 }}
-          >
-            No account yet? Choose "New on this device", then "Online" when
-            asked where to keep the journal.
-          </Text>
         </>
       )}
       {error && <ErrorText error={error} />}
@@ -568,15 +617,17 @@ function StartReset(props: { onBack: () => void }) {
     setError(undefined);
     const email = (emailRef.current?.value || "").trim().toLowerCase();
     const password = newRef.current?.value || "";
-    if (!email) return setError("Enter your email.");
-    if (password.length < MIN_PASSPHRASE_LENGTH)
-      return setError(
-        `Use at least ${MIN_PASSPHRASE_LENGTH} characters. A few random words work well.`
-      );
+    if (!email) return setError(L("Enter your email.", "Scrivi la tua email."));
+    if (password.length < MIN_PASSPHRASE_LENGTH) return setError(tooShort());
     if (password !== confirmRef.current?.value)
-      return setError("The passwords don't match.");
+      return setError(L("The passwords don't match.", "Le password non coincidono."));
     if (!understood)
-      return setError("Tick the box to confirm the online journals go.");
+      return setError(
+        L(
+          "Tick the box to confirm the online journals go.",
+          "Spunta la casella per confermare che i diari online verranno cancellati."
+        )
+      );
     setBusy(true);
     try {
       if (codeSentTo !== email) {
@@ -591,7 +642,12 @@ function StartReset(props: { onBack: () => void }) {
       const code = (codeRef.current?.value || "").trim();
       if (!/^\d{6}$/.test(code)) {
         setBusy(false);
-        return setError("Enter the 6-digit code from the email.");
+        return setError(
+          L(
+            "Enter the 6-digit code from the email.",
+            "Scrivi il codice di 6 cifre arrivato per email."
+          )
+        );
       }
       setStartSignIn({ kind: "reset", email, password, code });
       await lockDeviceWith(password);
@@ -604,7 +660,7 @@ function StartReset(props: { onBack: () => void }) {
   return (
     <>
       <Text variant="heading" mt={2} sx={{ fontSize: 30, textAlign: "center" }}>
-        Forgot your password?
+        {L("Forgot your password?", "Password dimenticata?")}
       </Text>
       <Text
         variant="body"
@@ -616,11 +672,10 @@ function StartReset(props: { onBack: () => void }) {
           px: 2
         }}
       >
-        Your online journals are encrypted with your password, so without it
-        nobody can read them, not even us. If you have the recovery key, sign in
-        on a device and use it from Settings. Otherwise you can start again: the
-        online journals are erased and your account restarts, empty, with a new
-        password. We send a code to your email to check it's you.
+        {L(
+          "Your online journals are encrypted with your password, so without it nobody can read them, not even us. If you have the recovery key, sign in on a device and use it from Settings. Otherwise you can start again: the online journals are erased and your account restarts, empty, with a new password. We send a code to your email to check it's you.",
+          "I tuoi diari online sono cifrati con la tua password: senza, nessuno può leggerli, nemmeno noi. Se hai la chiave di recupero, accedi da un dispositivo e usala dalle Impostazioni. Altrimenti puoi ricominciare: i diari online vengono cancellati e l'account riparte vuoto, con una nuova password. Ti mandiamo un codice via email per verificare che sei tu."
+        )}
       </Text>
       <>
         <Field
@@ -642,7 +697,7 @@ function StartReset(props: { onBack: () => void }) {
           required
           autoComplete="new-password"
           sx={{ width: fieldWidth }}
-          placeholder="New password"
+          placeholder={L("New password", "Nuova password")}
           type="password"
         />
         <Field
@@ -651,7 +706,7 @@ function StartReset(props: { onBack: () => void }) {
           required
           autoComplete="new-password"
           sx={{ width: fieldWidth }}
-          placeholder="Repeat new password"
+          placeholder={L("Repeat new password", "Ripeti la nuova password")}
           type="password"
         />
         {codeSentTo && (
@@ -663,8 +718,8 @@ function StartReset(props: { onBack: () => void }) {
             inputMode="numeric"
             autoComplete="one-time-code"
             sx={{ width: fieldWidth }}
-            placeholder="Code from the email (6 digits)"
-            helpText={`Sent to ${codeSentTo}. It expires in 15 minutes. Not there? Check spam.`}
+            placeholder={codePlaceholder()}
+            helpText={codeHelp(codeSentTo)}
             onKeyUp={(e) => {
               if (e.key === "Enter") submit();
             }}
@@ -687,7 +742,10 @@ function StartReset(props: { onBack: () => void }) {
             onChange={(e) => setUnderstood(e.currentTarget.checked)}
             sx={{ mr: "small", width: 18, height: 18 }}
           />
-          I understand: my online journals will be erased for good
+          {L(
+            "I understand: my online journals will be erased for good",
+            "Ho capito: i miei diari online verranno cancellati per sempre"
+          )}
         </Label>
         {busy && <Loading />}
         <Button
@@ -701,10 +759,12 @@ function StartReset(props: { onBack: () => void }) {
           }}
           onClick={submit}
         >
-          {codeSentTo ? "Erase and start over" : "Send me a code"}
+          {codeSentTo
+            ? L("Erase and start over", "Cancella e ricomincia")
+            : L("Send me a code", "Mandami un codice")}
         </Button>
         <Button variant="anchor" onClick={props.onBack}>
-          Back to sign in
+          {L("Back to sign in", "Torna all'accesso")}
         </Button>
       </>
       {error && <ErrorText error={error} />}
@@ -733,20 +793,25 @@ function ForgotPassphrase(props: { onBack: () => void }) {
       }}
     >
       <Text variant="heading" sx={{ fontSize: 26 }}>
-        Forgot your passphrase?
+        {L("Forgot your passphrase?", "Hai dimenticato la passphrase?")}
       </Text>
       <Text variant="body" sx={{ color: "var(--paragraph-secondary)" }}>
-        It can't be recovered: without it nobody, not even us, can open the
-        journals on this device. You can erase them and start again.
+        {L(
+          "It can't be recovered: without it nobody, not even us, can open the journals on this device. You can erase them and start again.",
+          "Non si può recuperare: senza, nessuno, nemmeno noi, può aprire i diari su questo dispositivo. Puoi cancellarli e ricominciare."
+        )}
       </Text>
       <Text variant="body" sx={{ color: "var(--paragraph-secondary)" }}>
-        Journals saved online are not touched: after starting again choose "Sign
-        in with email and password" to get them back. If you forgot that
-        password too, use "Forgot password?" there, but the online journals are
-        then lost as well.
+        {L(
+          'Journals saved online are not touched: after starting again choose "Sign in" to get them back. If you forgot that password too, use "Forgot password?" there, but the online journals are then lost as well.',
+          'I diari salvati online restano: dopo aver ricominciato scegli "Accedi" per ritrovarli. Se hai dimenticato anche quella password, usa "Password dimenticata?", ma così si perdono anche i diari online.'
+        )}
       </Text>
       <Text variant="body" sx={{ fontWeight: "bold" }}>
-        Type ERASE to erase every journal on this device.
+        {L(
+          "Type ERASE to erase every journal on this device.",
+          "Scrivi ERASE per cancellare tutti i diari su questo dispositivo."
+        )}
       </Text>
       <Field
         id="erase-confirm"
@@ -772,16 +837,181 @@ function ForgotPassphrase(props: { onBack: () => void }) {
             requestDeviceReset();
           }}
         >
-          Erase this device and start again
+          {L(
+            "Erase this device and start again",
+            "Cancella questo dispositivo e ricomincia"
+          )}
         </Button>
       )}
       <Button variant="anchor" onClick={props.onBack}>
-        I remember it, go back
+        {L("I remember it, go back", "Me la ricordo, torna indietro")}
       </Button>
       <Text variant="subBody">
-        Close Appojournal in other tabs first, so nothing is left behind.
+        {L(
+          "Close Appojournal in other tabs first, so nothing is left behind.",
+          "Prima chiudi Appojournal nelle altre schede, così non resta nulla."
+        )}
       </Text>
     </Flex>
+  );
+}
+
+const tooShort = () =>
+  L(
+    `Use at least ${MIN_PASSPHRASE_LENGTH} characters. A few random words work well.`,
+    `Usa almeno ${MIN_PASSPHRASE_LENGTH} caratteri. Qualche parola a caso va benissimo.`
+  );
+const codePlaceholder = () =>
+  L("Code from the email (6 digits)", "Codice dall'email (6 cifre)");
+const codeHelp = (email: string) =>
+  L(
+    `Sent to ${email}. It expires in 15 minutes. Not there? Check spam.`,
+    `Inviato a ${email}. Scade tra 15 minuti. Non lo trovi? Guarda nello spam.`
+  );
+
+/**
+ * New online account from the start screen: email, password and (when the
+ * site sends them) a code from the email. The password also locks this
+ * device; the account is made once the app has opened (start-sign-in.ts),
+ * which then shows the recovery key to save.
+ */
+function StartSignUp(props: { onSignIn: () => void }) {
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [codeSentTo, setCodeSentTo] = useState<string>();
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  const submit = async () => {
+    setError(undefined);
+    const email = (emailRef.current?.value || "").trim().toLowerCase();
+    const password = passwordRef.current?.value || "";
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+      return setError(L("Enter your email.", "Scrivi la tua email."));
+    if (password.length < MIN_PASSPHRASE_LENGTH) return setError(tooShort());
+    if (password !== confirmRef.current?.value)
+      return setError(
+        L("The passwords don't match.", "Le password non coincidono.")
+      );
+    setBusy(true);
+    try {
+      let code: string | undefined;
+      if (codeSentTo !== email) {
+        // Sites that verify emails send a code first.
+        if (await sendStartCode(email)) {
+          setCodeSentTo(email);
+          setBusy(false);
+          return;
+        }
+      } else {
+        code = (codeRef.current?.value || "").trim();
+        if (!/^\d{6}$/.test(code)) {
+          setBusy(false);
+          return setError(
+            L(
+              "Enter the 6-digit code from the email.",
+              "Scrivi il codice di 6 cifre arrivato per email."
+            )
+          );
+        }
+      }
+      setStartSignIn({ kind: "signup", email, password, code });
+      await lockDeviceWith(password);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
+  const onEnter = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") submit();
+  };
+
+  return (
+    <>
+      <Text variant="heading" mt={2} sx={{ fontSize: 30, textAlign: "center" }}>
+        {L("Create your account", "Crea il tuo account")}
+      </Text>
+      <Text
+        variant="body"
+        mb={2}
+        sx={{
+          textAlign: "center",
+          color: "var(--paragraph-secondary)",
+          maxWidth: 520,
+          px: 2
+        }}
+      >
+        {L(
+          "Your email is your account name. Your notes are encrypted on your device before they go online: the server never sees them, nor your password. The same password also locks this device.",
+          "La tua email è il nome dell'account. Le note sono cifrate sul tuo dispositivo prima di andare online: il server non le vede mai, e nemmeno la password. La stessa password chiude anche questo dispositivo."
+        )}
+      </Text>
+      <Field
+        inputRef={emailRef}
+        id="signup-email"
+        autoFocus
+        required
+        type="email"
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
+        sx={{ width: fieldWidth }}
+        placeholder="Email"
+        onChange={() => setCodeSentTo(undefined)}
+      />
+      <Field
+        inputRef={passwordRef}
+        id="signup-password"
+        required
+        autoComplete="new-password"
+        sx={{ width: fieldWidth }}
+        placeholder={L("Password", "Password")}
+        type="password"
+      />
+      <Field
+        inputRef={confirmRef}
+        id="signup-confirm-password"
+        required
+        autoComplete="new-password"
+        sx={{ width: fieldWidth }}
+        placeholder={L("Repeat password", "Ripeti la password")}
+        type="password"
+        onKeyUp={codeSentTo ? undefined : onEnter}
+      />
+      {codeSentTo && (
+        <Field
+          inputRef={codeRef}
+          id="signup-code"
+          required
+          autoFocus
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          sx={{ width: fieldWidth }}
+          placeholder={codePlaceholder()}
+          helpText={codeHelp(codeSentTo)}
+          onKeyUp={onEnter}
+        />
+      )}
+      {busy && <Loading />}
+      <Button
+        variant="accent"
+        id="signup-submit"
+        disabled={busy}
+        sx={{ borderRadius: 100, px: 30 }}
+        onClick={submit}
+      >
+        {codeSentTo
+          ? L("Create account", "Crea l'account")
+          : L("Continue", "Continua")}
+      </Button>
+      <Button variant="anchor" onClick={props.onSignIn}>
+        {L("I already have an account", "Ho già un account")}
+      </Button>
+      {error && <ErrorText error={error} />}
+    </>
   );
 }
 
@@ -795,11 +1025,11 @@ function NewPassphrase() {
     setError(undefined);
     const password = passwordRef.current?.value || "";
     const confirm = confirmRef.current?.value || "";
-    if (password.length < MIN_PASSPHRASE_LENGTH)
+    if (password.length < MIN_PASSPHRASE_LENGTH) return setError(tooShort());
+    if (password !== confirm)
       return setError(
-        `Use at least ${MIN_PASSPHRASE_LENGTH} characters. A few random words work well.`
+        L("The passphrases don't match.", "Le passphrase non coincidono.")
       );
-    if (password !== confirm) return setError("The passphrases don't match.");
 
     setIsSaving(true);
     try {
@@ -819,7 +1049,7 @@ function NewPassphrase() {
         mt={2}
         sx={{ fontSize: 30, textAlign: "center" }}
       >
-        Choose a passphrase
+        {L("Choose a passphrase", "Scegli una passphrase")}
       </Text>
       <Text
         variant="body"
@@ -832,9 +1062,10 @@ function NewPassphrase() {
           px: 2
         }}
       >
-        Your journal is encrypted on this device with this passphrase. Nobody
-        can open it without the passphrase, and it cannot be recovered if you
-        forget it.
+        {L(
+          "Your journal stays only on this device, encrypted with this passphrase. Nobody can open it without the passphrase, and it cannot be recovered if you forget it. You can put it online later from Settings.",
+          "Il diario resta solo su questo dispositivo, cifrato con questa passphrase. Nessuno può aprirlo senza, e non si può recuperare se la dimentichi. Potrai metterlo online più tardi dalle Impostazioni."
+        )}
       </Text>
       {isSaving ? (
         <Loading />
@@ -849,7 +1080,7 @@ function NewPassphrase() {
             required
             autoComplete="new-password"
             sx={{ width: ["95%", "95%", "25%"] }}
-            placeholder="Passphrase"
+            placeholder={L("Passphrase", "Passphrase")}
             type="password"
           />
           <Field
@@ -860,7 +1091,7 @@ function NewPassphrase() {
             required
             autoComplete="new-password"
             sx={{ width: ["95%", "95%", "25%"] }}
-            placeholder="Repeat passphrase"
+            placeholder={L("Repeat passphrase", "Ripeti la passphrase")}
             type="password"
             onKeyUp={async (e) => {
               if (e.key === "Enter") await save();
@@ -872,7 +1103,7 @@ function NewPassphrase() {
             sx={{ borderRadius: 100, px: 30 }}
             onClick={save}
           >
-            Lock my journal
+            {L("Lock my journal", "Chiudi il mio diario")}
           </Button>
         </>
       )}

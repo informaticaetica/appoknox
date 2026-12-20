@@ -44,6 +44,8 @@ type OnlineSyncDialogProps = BaseDialogProps<OnlineSyncResult> & {
     /** The admin account exists: start it again, empty (reset). */
     exists?: boolean;
   };
+  /** New account, chosen on the start screen: create it at once. */
+  autoSignup?: { email: string; password: string; code?: string };
   /** Forgotten password, chosen on the start screen: reset at once. */
   autoReset?: { email: string; code: string; password: string };
   /** Gets the password that worked. */
@@ -88,7 +90,7 @@ export const OnlineSyncDialog = DialogManager.register(
     const [mode, setMode] = useState<OnlineSyncMode>(props.mode);
     const [error, setError] = useState<string | undefined>(props.initialError);
     const [loading, setLoading] = useState(
-      !!props.firstAccess || !!props.autoReset
+      !!props.firstAccess || !!props.autoReset || !!props.autoSignup
     );
     const [recoveryKey, setRecoveryKey] = useState<string>();
     const [saved, setSaved] = useState(false);
@@ -96,11 +98,25 @@ export const OnlineSyncDialog = DialogManager.register(
     const [understood, setUnderstood] = useState(!!props.autoReset);
     /** The address a verification code was sent to (sign-up and reset). */
     const [codeSentTo, setCodeSentTo] = useState<string | undefined>(
-      props.autoReset?.email
+      props.autoReset?.email ??
+        (props.autoSignup?.code ? props.autoSignup.email : undefined)
     );
     /** The admin's first access, found when signing in failed. */
     const [firstAccess, setFirstAccess] = useState(props.firstAccess);
     const text = TEXT[mode];
+
+    useEffect(() => {
+      const job = props.autoSignup;
+      if (!job) return;
+      db.appoSync
+        .signup(job.email, job.password, job.code)
+        .then((result) => setRecoveryKey(result.recoveryKey))
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : String(err));
+          setLoading(false);
+        });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
       const job = props.autoReset;

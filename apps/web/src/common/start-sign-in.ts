@@ -28,7 +28,7 @@ import { showOnlineSyncDialog } from "../dialogs/online-sync-dialog";
 import { takeStartSignIn } from "./start-sign-in-state";
 export { hasStartSignIn } from "./start-sign-in-state";
 
-/** Runs once the app has opened: signs in, or creates the admin account. */
+/** Runs once the app has opened: signs in, or creates the account. */
 export async function runStartSignIn() {
   const job = takeStartSignIn();
   if (!job) return;
@@ -39,6 +39,12 @@ export async function runStartSignIn() {
   if (job.kind === "first") {
     result = await showOnlineSyncDialog("signup", {
       firstAccess: job
+    });
+  } else if (job.kind === "signup") {
+    result = await showOnlineSyncDialog("signup", {
+      autoSignup: job,
+      email: job.email,
+      onPassword: (p) => (password = p)
     });
   } else if (job.kind === "reset") {
     result = await showOnlineSyncDialog("reset", {
