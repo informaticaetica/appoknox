@@ -81,7 +81,8 @@ export async function firstAccess(
     .first<{ n: number }>();
   if ((fails?.n || 0) >= 10) throw new HttpError(429, "too_many_attempts");
 
-  const temp = env.ADMIN_TEMP_PASSWORD || "";
+  // Pasted into a text box, the secret can pick up spaces or a new line.
+  const temp = (env.ADMIN_TEMP_PASSWORD || "").trim();
   const exists = await db
     .prepare(`SELECT id FROM users WHERE username = ?`)
     .bind(email)
@@ -89,7 +90,7 @@ export async function firstAccess(
   if (
     !temp ||
     !isAdmin(env, email) ||
-    !(await sameText(secret, password, temp))
+    !(await sameText(secret, password.trim(), temp))
   ) {
     await db
       .prepare(`INSERT INTO attempts (key, at) VALUES (?, ?)`)
