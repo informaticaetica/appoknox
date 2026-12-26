@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@types/cors": "^2.8.13",
-    "esbuild": "0.21.5",
-    "vite-node": "2.1.8"
+    "esbuild": "0.28.2",
+    "vite-node": "6.0.0"
   }
 }
