@@ -26,28 +26,16 @@ import { checkFirstAccess } from "../common/start-sign-in-state";
 import { writeToClipboard } from "../utils/clipboard";
 import { showToast } from "../utils/toast";
 
-export type OnlineSyncMode = "signup" | "login" | "recover" | "reset";
-/** How the dialog ended: a reset ends like a new account. */
-export type OnlineSyncResult = Exclude<OnlineSyncMode, "reset"> | false;
+export type OnlineSyncMode = "signup" | "login" | "recover";
 
-type OnlineSyncDialogProps = BaseDialogProps<OnlineSyncResult> & {
+type OnlineSyncDialogProps = BaseDialogProps<OnlineSyncMode | false> & {
   mode: OnlineSyncMode;
   /** Fills in the e-mail. */
   email?: string;
   /** Shown at the start (e.g. why the sign-in from the start screen failed). */
   initialError?: string;
   /** The admin's first access: create the account at once with this. */
-  firstAccess?: {
-    email: string;
-    password: string;
-    setupToken: string;
-    /** The admin account exists: start it again, empty (reset). */
-    exists?: boolean;
-  };
-  /** New account, chosen on the start screen: create it at once. */
-  autoSignup?: { email: string; password: string; code?: string };
-  /** Forgotten password, chosen on the start screen: reset at once. */
-  autoReset?: { email: string; code: string; password: string };
+  firstAccess?: { email: string; password: string; setupToken: string };
   /** Gets the password that worked. */
   onPassword?: (password: string) => void;
 };
@@ -67,7 +55,7 @@ const TEXT: Record<
   login: {
     title: "Sign in",
     description:
-      "Sign in to sync this device with your online journal. Notes already on this device are kept and uploaded, encrypted.",
+      "Accedi per aprire il tuo quaderno online cifrato. I quaderni locali restano disponibili separatamente.",
     submit: "Sign in"
   },
   recover: {
@@ -75,12 +63,6 @@ const TEXT: Record<
     description:
       "Enter the recovery key you saved when you created the account, and choose a new password. Your other devices will be signed out.",
     submit: "Reset password"
-  },
-  reset: {
-    title: "Start over without the recovery key",
-    description:
-      "Your online journals are encrypted with your old password, so without it or the recovery key nobody can read them, not even us. You can erase them and start your account again, empty, with a new password. We send a code to your email to check it's you. The notes on this device are kept and uploaded to the new account.",
-    submit: "Erase and start over"
   }
 };
 
@@ -89,52 +71,21 @@ export const OnlineSyncDialog = DialogManager.register(
     const { onClose } = props;
     const [mode, setMode] = useState<OnlineSyncMode>(props.mode);
     const [error, setError] = useState<string | undefined>(props.initialError);
-    const [loading, setLoading] = useState(
-      !!props.firstAccess || !!props.autoReset || !!props.autoSignup
-    );
+    const [loading, setLoading] = useState(!!props.firstAccess);
     const [recoveryKey, setRecoveryKey] = useState<string>();
+    const [pending, setPending] = useState(false);
     const [saved, setSaved] = useState(false);
-    /** Reset: the person ticked that the online journals will be erased. */
-    const [understood, setUnderstood] = useState(!!props.autoReset);
-    /** The address a verification code was sent to (sign-up and reset). */
-    const [codeSentTo, setCodeSentTo] = useState<string | undefined>(
-      props.autoReset?.email ??
-        (props.autoSignup?.code ? props.autoSignup.email : undefined)
-    );
+    /** The address a verification code was sent to (sign-up only). */
+    const [codeSentTo, setCodeSentTo] = useState<string>();
     /** The admin's first access, found when signing in failed. */
     const [firstAccess, setFirstAccess] = useState(props.firstAccess);
     const text = TEXT[mode];
 
     useEffect(() => {
-      const job = props.autoSignup;
-      if (!job) return;
-      db.appoSync
-        .signup(job.email, job.password, job.code)
-        .then((result) => setRecoveryKey(result.recoveryKey))
-        .catch((err) => {
-          setError(err instanceof Error ? err.message : String(err));
-          setLoading(false);
-        });
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    useEffect(() => {
-      const job = props.autoReset;
-      if (!job) return;
-      db.appoSync
-        .resetAccount(job.email, job.code, job.password)
-        .then((result) => setRecoveryKey(result.recoveryKey))
-        .catch((err) => {
-          setError(err instanceof Error ? err.message : String(err));
-          setLoading(false);
-        });
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    useEffect(() => {
       const first = props.firstAccess;
       if (!first) return;
-      createWithToken(first, first.password)
+      db.appoSync
+        .signup(first.email, first.password, undefined, first.setupToken, false)
         .then((result) => setRecoveryKey(result.recoveryKey))
         .catch((err) => {
           setError(err instanceof Error ? err.message : String(err));
@@ -148,12 +99,18 @@ export const OnlineSyncDialog = DialogManager.register(
         <Dialog
           testId="recovery-key-dialog"
           isOpen={true}
-          title="Save your recovery key"
-          description="This is the only way back into your online journal if you forget your password. It is shown only now. Write it down or store it in a password manager, away from this device."
+          title={
+            pending ? "In attesa di approvazione" : "Save your recovery key"
+          }
+          description={
+            pending
+              ? "Salva ora la chiave di recupero. Potrai accedere con email e password dopo l’approvazione dell’amministratore."
+              : "This is the only way back into your online journal if you forget your password. It is shown only now. Write it down or store it in a password manager, away from this device."
+          }
           positiveButton={{
             text: "Done",
             disabled: !saved,
-            onClick: () => onClose(mode === "reset" ? "signup" : mode)
+            onClick: () => onClose(pending ? false : mode)
           }}
         >
           <Text
@@ -225,12 +182,9 @@ export const OnlineSyncDialog = DialogManager.register(
         positiveButton={{
           form: "onlineSyncForm",
           type: "submit",
-          text:
-            (mode === "signup" || mode === "reset") && !codeSentTo
-              ? "Continue"
-              : text.submit,
+          text: mode === "signup" && !codeSentTo ? "Continue" : text.submit,
           loading,
-          disabled: loading || (mode === "reset" && !understood)
+          disabled: loading
         }}
         negativeButton={{ text: "Cancel", onClick: () => onClose(false) }}
       >
@@ -254,31 +208,16 @@ export const OnlineSyncDialog = DialogManager.register(
                   throw new Error("The passwords do not match.");
               }
               setLoading(true);
-              if (mode === "reset") {
-                const email = username.trim().toLowerCase();
-                if (codeSentTo !== email) {
-                  if (!(await db.appoSync.sendEmailCode(email)))
-                    throw new Error(
-                      "This site can't send email codes yet, so a forgotten password can't be reset here. Ask the administrator to delete your account, then create it again."
-                    );
-                  setCodeSentTo(email);
-                  setLoading(false);
-                  return;
-                }
-                const result = await db.appoSync.resetAccount(
-                  email,
-                  get("emailCode"),
-                  password
-                );
-                props.onPassword?.(password);
-                setRecoveryKey(result.recoveryKey);
-                setLoading(false);
-                return;
-              }
               if (mode === "signup") {
                 const email = username.trim().toLowerCase();
                 if (firstAccess && firstAccess.email === email) {
-                  const result = await createWithToken(firstAccess, password);
+                  const result = await db.appoSync.signup(
+                    email,
+                    password,
+                    undefined,
+                    firstAccess.setupToken,
+                    false
+                  );
                   props.onPassword?.(password);
                   setRecoveryKey(result.recoveryKey);
                   setLoading(false);
@@ -295,39 +234,42 @@ export const OnlineSyncDialog = DialogManager.register(
                 const result = await db.appoSync.signup(
                   username,
                   password,
-                  codeSentTo === email ? get("emailCode") : undefined
+                  codeSentTo === email ? get("emailCode") : undefined,
+                  undefined,
+                  false
                 );
+                setPending(result.pending);
                 setRecoveryKey(result.recoveryKey);
                 setLoading(false);
                 return;
               }
-              if (mode === "login") await db.appoSync.login(username, password);
+              if (mode === "login")
+                await db.appoSync.login(username, password, false);
               else
                 await db.appoSync.recover(
                   username,
                   get("recoveryKey"),
-                  password
+                  password,
+                  false
                 );
               props.onPassword?.(password);
               onClose(mode);
             } catch (err) {
               // The admin's temporary password: the account is made now,
               // with a new password.
-              const access =
+              const setupToken =
                 mode === "login"
                   ? await checkFirstAccess(username, password)
                   : undefined;
-              if (access) {
+              if (setupToken) {
                 setFirstAccess({
                   email: username.trim().toLowerCase(),
                   password: "",
-                  ...access
+                  setupToken
                 });
                 setMode("signup");
                 setError(
-                  access.exists
-                    ? "Temporary password: the admin account starts again, empty, and its online journals are erased. Choose a new password."
-                    : "First access: the temporary password can't be kept. Choose your own password."
+                  "First access: the temporary password can't be kept. Choose your own password."
                 );
                 setLoading(false);
                 return;
@@ -340,9 +282,9 @@ export const OnlineSyncDialog = DialogManager.register(
           <Field
             id="username"
             name="username"
-            defaultValue={props.email || props.autoReset?.email}
+            defaultValue={props.email}
             label="Email"
-            type={mode === "signup" || mode === "reset" ? "email" : "text"}
+            type={mode === "signup" ? "email" : "text"}
             autoFocus
             required
             autoComplete="username"
@@ -351,7 +293,7 @@ export const OnlineSyncDialog = DialogManager.register(
             onChange={() => setCodeSentTo(undefined)}
             helpText={
               mode === "signup"
-                ? "Your account is your email address. Others use it to share journals with you. Your notes stay encrypted: the server never sees them."
+                ? "Usa la tua email. L’amministratore dovrà approvare il tuo account online."
                 : "The email address of your account (older accounts: the username)."
             }
           />
@@ -389,7 +331,7 @@ export const OnlineSyncDialog = DialogManager.register(
               sx={{ mt: 1 }}
             />
           )}
-          {(mode === "signup" || mode === "reset") && codeSentTo && (
+          {mode === "signup" && codeSentTo && (
             <Field
               id="emailCode"
               name="emailCode"
@@ -402,24 +344,6 @@ export const OnlineSyncDialog = DialogManager.register(
               helpText={`We sent a 6-digit code to ${codeSentTo}. It expires in 15 minutes. Not there? Check spam, or change the address to get a new one.`}
               sx={{ mt: 1 }}
             />
-          )}
-          {mode === "reset" && (
-            <Label
-              mt={2}
-              sx={{
-                alignItems: "center",
-                fontSize: "body",
-                color: "paragraph"
-              }}
-            >
-              <Checkbox
-                id="reset-understood"
-                checked={understood}
-                onChange={(e) => setUnderstood(e.currentTarget.checked)}
-                sx={{ mr: "small", width: 18, height: 18 }}
-              />
-              I understand: my online journals will be erased for good
-            </Label>
           )}
           {error && (
             <Text mt={1} variant="error" data-test-id="online-sync-error">
@@ -454,35 +378,12 @@ export const OnlineSyncDialog = DialogManager.register(
                 Forgot password?
               </Button>
             )}
-            {mode === "recover" && (
-              <Button
-                id="no-recovery-key"
-                variant="anchor"
-                type="button"
-                onClick={() => {
-                  setCodeSentTo(undefined);
-                  setMode("reset");
-                }}
-              >
-                I don't have the recovery key
-              </Button>
-            )}
           </Flex>
         </Box>
       </Dialog>
     );
   }
 );
-
-/** The admin with the temporary password: new account, or a fresh start. */
-function createWithToken(
-  first: { email: string; setupToken: string; exists?: boolean },
-  password: string
-) {
-  return first.exists
-    ? db.appoSync.resetAccount(first.email, "", password, first.setupToken)
-    : db.appoSync.signup(first.email, password, undefined, first.setupToken);
-}
 
 export function showOnlineSyncDialog(
   mode: OnlineSyncMode,

@@ -80,6 +80,8 @@ export type AppoSyncState = {
   epoch?: number;
   /** "read" for a journal shared with you read-only. */
   role?: "read" | "write";
+  /** The owner revoked this share. Keep the device copy read-only. */
+  accessRevoked?: boolean;
   /** The account's key pair for sharing. */
   keyPair?: UserKeyPair;
 };
@@ -103,35 +105,6 @@ export type JournalMember = {
   role: "read" | "write";
   status: "pending" | "accepted";
   code: string;
-};
-
-/** An account, as the admin's dashboard shows it (no content). */
-export type AdminUser = {
-  email: string;
-  createdAt: number;
-  lastSeen: number | null;
-  suspended: boolean;
-  isAdmin: boolean;
-  bytes: number;
-  journals: number;
-  items: number;
-  shares: number;
-  sharedWithMe: number;
-  sessions: number;
-};
-
-/** Totals for the admin's dashboard. */
-export type AdminStats = {
-  accounts: number;
-  newThisWeek: number;
-  activeThisWeek: number;
-  suspended: number;
-  journals: number;
-  bytes: number;
-  shares: number;
-  quota: number;
-  registrationOpen: boolean;
-  registrationLockedByEnv: boolean;
 };
 
 /** One journal (.appo) stored online in the account. */
@@ -228,16 +201,6 @@ export class AppoSync {
   /** Only for tests and self-hosting setups; normally unset. */
   serverOrigin?: string;
 
-  /**
-   * Asks the person for the 6-digit code of their authenticator app (or a
-   * backup code) during a two-step sign-in. Set by the app; `retry` is true
-   * after a wrong code. Undefined means the person cancelled.
-   */
-  twoFactorPrompt?: (retry: boolean) => Promise<string | undefined>;
-
-  /** The newest session token the server handed out (set-auth-token). */
-  private lastAuthToken?: string;
-
   /** The server lives on the same origin as the app, under /api. */
   get baseUrl() {
     return `${this.serverOrigin ?? globalThis.location?.origin ?? ""}/api`;
@@ -249,7 +212,11 @@ export class AppoSync {
     return this.state || undefined;
   }
 
+  private revokedToken?: string;
+
   private async setState(state: AppoSyncState | null) {
+    if (state?.token && state.token === this.revokedToken)
+      state = { ...state, token: "" };
     this.state = state;
     if (state) await this.db.kv().write(STATE_KEY, state);
     else await this.db.kv().delete(STATE_KEY);
@@ -290,8 +257,7 @@ export class AppoSync {
     path: string,
     body?: unknown,
     token?: string,
-    /** A 401 here means a wrong password or code, not an ended session. */
-    keepSession = false
+    signal?: AbortSignal
   ): Promise<T> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -303,7 +269,8 @@ export class AppoSync {
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         cache: "no-store",
-        credentials: "omit"
+        credentials: "omit",
+        signal
       });
     } catch {
       throw new AppoSyncError(
@@ -312,16 +279,10 @@ export class AppoSync {
         0
       );
     }
-    const issued = res.headers.get("set-auth-token");
-    if (issued) this.lastAuthToken = issued;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (res.status === 401 && token && keepSession)
-        throw new AppoSyncError(
-          (data as { message?: string }).message || "Wrong password or code",
-          "wrong_credentials",
-          401
-        );
+      if (res.status === 403 && data?.error === "not_shared")
+        await this.markShareRevoked();
       if (res.status === 401 && token) {
         await this.onSessionExpired();
         throw new AppoSyncError(
@@ -339,194 +300,18 @@ export class AppoSync {
     return data as T;
   }
 
-  /**
-   * Sign-in through Better Auth (/api/auth/sign-in/email). The "password"
-   * it gets is the auth key, never the real password. Returns the session
-   * token to send as "Authorization: Bearer" (one per journal on a device).
-   * The steps keep the browser's cookies, which hold a two-step sign-in in
-   * progress.
-   */
-  private async betterAuthSignIn(email: string, authKey: string) {
-    const call = async (path: string, body: unknown) => {
-      let res: Response;
-      try {
-        res = await fetch(this.baseUrl + path, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          cache: "no-store",
-          credentials: "same-origin"
-        });
-      } catch {
-        throw new AppoSyncError(
-          "Could not reach the sync server. Check your connection.",
-          "offline",
-          0
-        );
-      }
-      const data = (await res.json().catch(() => ({}))) as {
-        twoFactorRedirect?: boolean;
-        message?: string;
-        code?: string;
-      };
-      return { res, data, token: res.headers.get("set-auth-token") };
-    };
-    const failed = (res: Response, data: { message?: string }) =>
-      res.status === 401
-        ? new AppoSyncError(
-            "Wrong username or password",
-            "wrong_credentials",
-            401
-          )
-        : res.status === 429
-        ? new AppoSyncError(
-            "Too many attempts, try again in a few minutes.",
-            "too_many_attempts",
-            429
-          )
-        : new AppoSyncError(
-            data.message || `Sync server error (${res.status})`,
-            "error",
-            res.status
-          );
-
-    const first = await call("/auth/sign-in/email", {
-      email,
-      password: authKey
-    });
-    if (!first.res.ok) throw failed(first.res, first.data);
-    if (!first.data.twoFactorRedirect) {
-      if (!first.token)
-        throw new AppoSyncError("The server sent no session.", "error", 500);
-      return first.token;
-    }
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const code = (await this.twoFactorPrompt?.(attempt > 0))?.trim();
-      if (!code)
-        throw new AppoSyncError("Sign-in cancelled.", "cancelled", 0);
-      // Backup codes are longer than the 6 digits of the app.
-      const backup = !/^\d{6}$/.test(code);
-      const step = await call(
-        backup
-          ? "/auth/two-factor/verify-backup-code"
-          : "/auth/two-factor/verify-totp",
-        { code }
-      );
-      if (step.res.ok && step.token) return step.token;
-      if (step.res.status === 429) throw failed(step.res, step.data);
-    }
-    throw new AppoSyncError("Wrong code.", "wrong_code", 401);
-  }
-
-  /**
-   * Swaps an older-style session token for a Better Auth one (e-mail
-   * accounts), so settings such as two-step sign-in work on this device
-   * right away. Keeps the old token if that fails.
-   */
-  private async preferBetterAuth(
-    username: string,
-    authKey: string,
-    legacyToken: string
-  ) {
-    if (!username.includes("@")) return legacyToken;
-    try {
-      const token = await this.betterAuthSignIn(username, authKey);
-      await this.request("POST", "/auth/logout", {}, legacyToken).catch(
-        () => undefined
-      );
-      return token;
-    } catch (e) {
-      this.logger.error(e, "Better Auth sign-in failed, keeping old session");
-      return legacyToken;
-    }
-  }
-
-  /** Whether two-step sign-in is on (undefined: this session can't tell). */
-  async twoFactorEnabled(): Promise<boolean | undefined> {
-    const state = await this.requireState();
-    const session = await this.request<{
-      user?: { twoFactorEnabled?: boolean };
-    } | null>("GET", "/auth/get-session", undefined, state.token).catch(
-      () => null
-    );
-    if (!session?.user) return undefined;
-    return !!session.user.twoFactorEnabled;
-  }
-
-  /**
-   * Starts turning on two-step sign-in: returns the otpauth:// link (for
-   * the QR code) and the backup codes. confirmTwoFactor finishes it.
-   */
-  async enableTwoFactor(password: string) {
-    let state = await this.requireState();
-    const keys = await this.accountKeys(state.username, password);
-    if ((await this.twoFactorEnabled()) === undefined) {
-      // An older session: move it to Better Auth first.
-      const token = await this.preferBetterAuth(
-        state.username,
-        keys.authKey,
-        state.token
-      );
-      if (token === state.token)
-        throw new AppoSyncError("Wrong password", "wrong_password", 403);
-      state = { ...state, token };
-      await this.setState(state);
-      if (await this.twoFactorEnabled())
-        throw new AppoSyncError(
-          "Two-step sign-in is already on.",
-          "already_on",
-          409
-        );
-    }
-    return await this.request<{ totpURI: string; backupCodes: string[] }>(
-      "POST",
-      "/auth/two-factor/enable",
-      { password: keys.authKey },
-      state.token,
-      true
-    );
-  }
-
-  /** Checks the first code from the authenticator app; then it is on. */
-  async confirmTwoFactor(code: string) {
-    const state = await this.requireState();
-    this.lastAuthToken = undefined;
-    await this.request(
-      "POST",
-      "/auth/two-factor/verify-totp",
-      { code: code.trim() },
-      state.token,
-      true
-    );
-    await this.keepNewSession(state);
-  }
-
-  async disableTwoFactor(password: string) {
-    const state = await this.requireState();
-    const keys = await this.accountKeys(state.username, password);
-    this.lastAuthToken = undefined;
-    await this.request(
-      "POST",
-      "/auth/two-factor/disable",
-      { password: keys.authKey },
-      state.token,
-      true
-    );
-    await this.keepNewSession(state);
-  }
-
-  /** Better Auth starts a new session after some changes: keep it. */
-  private async keepNewSession(state: AppoSyncState) {
-    const token = this.lastAuthToken;
-    this.lastAuthToken = undefined;
-    if (token && token !== state.token)
-      await this.setState({ ...state, token });
-  }
-
   private async onSessionExpired() {
     const state = await this.getState();
     if (state) await this.setState({ ...state, token: "" });
     this.stopTimers();
+  }
+
+  private async markShareRevoked() {
+    const state = await this.getState();
+    if (!state?.owner || state.accessRevoked) return;
+    await this.setState({ ...state, role: "read", accessRevoked: true });
+    this.stopTimers();
+    this.db.eventManager.publish(EVENTS.syncCompleted);
   }
 
   private async accountKeys(username: string, password: string) {
@@ -547,8 +332,10 @@ export class AppoSync {
     password: string,
     emailCode?: string,
     /** From the admin's first access with the temporary password. */
-    setupToken?: string
+    setupToken?: string,
+    startSync = true
   ) {
+    if (!startSync) this.stopTimers();
     username = normalizeEmail(username);
     const storage = this.db.storage();
     const salt = toBase64(randomBytes(16));
@@ -562,127 +349,86 @@ export class AppoSync {
       keys.encKey,
       recovery.encKey
     );
-    const { token } = await this.request<{ token: string }>(
-      "POST",
-      "/auth/register",
-      {
-        username,
-        salt,
-        authKey: keys.authKey,
-        recoveryAuthKey: recovery.authKey,
-        keyBundle,
-        emailCode,
-        setupToken
-      }
-    );
-    await this.setState({
+    const { token, pending } = await this.request<{
+      token?: string;
+      pending?: boolean;
+    }>("POST", "/auth/register", {
       username,
-      token: await this.preferBetterAuth(username, keys.authKey, token),
-      dataKey,
-      seq: 0,
-      pushAll: true
+      salt,
+      authKey: keys.authKey,
+      recoveryAuthKey: recovery.authKey,
+      keyBundle,
+      emailCode,
+      setupToken
     });
+    if (pending) return { recoveryKey, pending: true };
+    if (!token) throw new Error("Sessione mancante");
+    await this.setState({ username, token, dataKey, seq: 0, pushAll: true });
     await this.ensureKeyPair();
-    this.startTimers();
-    return { recoveryKey };
+    if (startSync) this.startTimers();
+    return { recoveryKey, pending: false };
   }
 
-  /**
-   * Forgotten password and no recovery key: with the code e-mailed to the
-   * account, the server erases everything stored online (it can't be read
-   * without the old password anyway) and the account starts again, empty,
-   * with `newPassword`. This device's notes are then uploaded to it.
-   * Returns the new recovery key, to show once.
-   */
-  async resetAccount(
-    username: string,
-    emailCode: string,
-    newPassword: string,
-    /** The admin: a token from the server's temporary password instead. */
-    setupToken?: string
-  ) {
-    username = normalizeEmail(username);
-    const storage = this.db.storage();
-    const salt = toBase64(randomBytes(16));
-    const keys = await deriveAccountKeys(storage, username, newPassword, salt);
-    const recoveryKey = generateRecoveryKey();
-    const recovery = await deriveRecoveryKeys(recoveryKey);
-    const dataKey = generateDataKey();
-    const keyBundle = await createKeyBundle(
-      storage,
-      dataKey,
-      keys.encKey,
-      recovery.encKey
+  /** Install credentials already verified on the device's access screen. */
+  async acceptAuthenticatedSession(session: AppoSyncState) {
+    this.stopTimers();
+    const previous = await this.getState();
+    if (previous && previous.username !== session.username)
+      throw new AppoSyncError(
+        "Accedi con l'account associato al quaderno.",
+        "wrong_account",
+        403
+      );
+    await this.setState(
+      previous
+        ? { ...previous, token: session.token, dataKey: session.dataKey }
+        : session
     );
-    const { token } = await this.request<{ token: string }>(
-      "POST",
-      "/auth/reset",
-      {
-        username,
-        salt,
-        authKey: keys.authKey,
-        recoveryAuthKey: recovery.authKey,
-        keyBundle,
-        ...(setupToken ? { setupToken } : { emailCode })
-      }
-    );
-    // A fresh start: forget any journal this device followed before.
-    await this.setState({
-      username,
-      token: await this.preferBetterAuth(username, keys.authKey, token),
-      dataKey,
-      seq: 0,
-      pushAll: true
-    });
     await this.ensureKeyPair();
-    this.startTimers();
-    return { recoveryKey };
   }
 
   /** Signs in to an existing account on this device. */
-  async login(username: string, password: string) {
+  async login(username: string, password: string, startSync = true) {
+    if (!startSync) this.stopTimers();
     username = normalizeUsername(username);
+    const previous = await this.getState();
+    if (previous && !previous.token && previous.username !== username)
+      throw new AppoSyncError(
+        "Sign in with the account linked to this journal.",
+        "wrong_account",
+        403
+      );
     const keys = await this.accountKeys(username, password);
-    let token: string;
-    let keyBundle: string;
-    if (username.includes("@")) {
-      // E-mail accounts sign in through Better Auth.
-      token = await this.betterAuthSignIn(username, keys.authKey);
-      ({ keyBundle } = await this.request<{ keyBundle: string }>(
-        "GET",
-        "/account",
-        undefined,
-        token
-      ));
-    } else {
-      // Older accounts named by a plain username.
-      ({ token, keyBundle } = await this.request<{
-        token: string;
-        keyBundle: string;
-      }>("POST", "/auth/login", { username, authKey: keys.authKey }));
-    }
+    const { token, keyBundle } = await this.request<{
+      token: string;
+      keyBundle: string;
+    }>("POST", "/auth/login", { username, authKey: keys.authKey });
     const { dataKey } = await openKeyBundle(
       this.db.storage(),
       keyBundle,
       keys.encKey,
       "password"
     );
-    await this.setState({
-      username,
-      token,
-      dataKey,
-      seq: 0,
-      pushAll: true
-    });
+    await this.setState(
+      previous && !previous.token && previous.username === username
+        ? { ...previous, token, dataKey }
+        : { username, token, dataKey, seq: 0, pushAll: true }
+    );
     await this.ensureKeyPair();
-    this.startTimers();
+    if (startSync) this.startTimers();
   }
 
   /**
    * Signs in with the recovery key and sets a new password. The recovery
    * key stays valid.
    */
-  async recover(username: string, recoveryKey: string, newPassword: string) {
+  async recover(
+    username: string,
+    recoveryKey: string,
+    newPassword: string,
+    startSync = true
+  ) {
+    if (!startSync) this.stopTimers();
     username = normalizeUsername(username);
     const storage = this.db.storage();
     const recovery = await deriveRecoveryKeys(recoveryKey);
@@ -722,15 +468,9 @@ export class AppoSync {
       },
       token
     );
-    await this.setState({
-      username,
-      token: await this.preferBetterAuth(username, keys.authKey, token),
-      dataKey,
-      seq: 0,
-      pushAll: true
-    });
+    await this.setState({ username, token, dataKey, seq: 0, pushAll: true });
     await this.ensureKeyPair();
-    this.startTimers();
+    if (startSync) this.startTimers();
   }
 
   /** Changes the password. Other devices are signed out. */
@@ -842,47 +582,24 @@ export class AppoSync {
   /** Admin only: every account, with what it stores (never its content). */
   async adminListUsers() {
     const state = await this.requireState();
-    const { users } = await this.request<{ users: AdminUser[] }>(
-      "GET",
-      "/admin/users",
-      undefined,
-      state.token
-    );
+    const { users } = await this.request<{
+      users: {
+        id: number;
+        status: "pending" | "active" | "suspended";
+        email: string;
+        createdAt: number;
+        bytes: number;
+        journals: number;
+        shares: number;
+        isAdmin: boolean;
+      }[];
+    }>("GET", "/admin/users", undefined, state.token);
     return users;
   }
 
-  /** Admin only: totals for the dashboard. */
-  async adminStats() {
+  async adminSetAccess(id: number, enabled: boolean) {
     const state = await this.requireState();
-    return this.request<AdminStats>(
-      "GET",
-      "/admin/stats",
-      undefined,
-      state.token
-    );
-  }
-
-  /** Admin only: blocks (or unblocks) sign-in and sync for an account. */
-  async adminSuspendUser(email: string, suspended: boolean) {
-    const state = await this.requireState();
-    await this.request(
-      "POST",
-      "/admin/users/suspend",
-      { email, suspended },
-      state.token
-    );
-  }
-
-  /** Admin only: signs an account out on every device. */
-  async adminSignOutUser(email: string) {
-    const state = await this.requireState();
-    await this.request("POST", "/admin/users/signout", { email }, state.token);
-  }
-
-  /** Admin only: opens or closes new sign-ups. */
-  async adminSetRegistration(open: boolean) {
-    const state = await this.requireState();
-    await this.request("PUT", "/admin/registration", { open }, state.token);
+    await this.request("PUT", "/admin/users", { id, enabled }, state.token);
   }
 
   /** Admin only: deletes an account and everything it stored. */
@@ -894,6 +611,32 @@ export class AppoSync {
       undefined,
       state.token
     );
+  }
+
+  /** Revoke the online session while retaining the encrypted journal and its link. */
+  async endOnlineSession() {
+    const state = await this.getState();
+    this.stopTimers();
+    if (!state?.token) return;
+    const token = state.token;
+    this.revokedToken = token;
+    await this.setState({ ...state, token: "" });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    try {
+      await this.request("POST", "/auth/logout", {}, token, controller.signal);
+    } catch (e) {
+      this.logger.error(
+        e,
+        "Online logout could not be confirmed by the server."
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+    // A completing sync must not restore an already closed session.
+    const current = await this.getState();
+    if (current?.token === token)
+      await this.setState({ ...current, token: "" });
   }
 
   /**
@@ -968,7 +711,14 @@ export class AppoSync {
     try {
       // Quiet: progress events would show the app as "syncing" for good.
       const received = await this.mutex.runExclusive(() =>
-        this.withCurrentKey(() => this.pull(true))
+        this.withCurrentKey(async () => {
+          const before = await this.requireState();
+          const count = await this.pull(true);
+          const after = await this.requireState();
+          if (before.role !== after.role)
+            this.db.eventManager.publish(EVENTS.syncCompleted);
+          return count;
+        })
       );
       if (received > 0)
         this.db.eventManager.publish(EVENTS.databaseSyncRequested, true, false);
@@ -1013,6 +763,7 @@ export class AppoSync {
   /** Runs one sync. Returns false when not signed in. */
   async sync(options: AppoSyncOptions) {
     if (!(await this.isLoggedIn())) return false;
+    if ((await this.getState())?.accessRevoked) return false;
     return this.mutex.runExclusive(async () => {
       this.startTimers();
       // A shared journal's permission can change at any time.
@@ -1071,12 +822,14 @@ export class AppoSync {
           s.space === (state.space ?? "main") &&
           s.status === "accepted"
       );
-      if (!share)
+      if (!share) {
+        await this.markShareRevoked();
         throw new AppoSyncError(
           "This journal is no longer shared with you.",
           "not_shared",
           403
         );
+      }
       const changed =
         share.journalKey !== state.journalKey || share.epoch !== state.epoch;
       await this.setState({
@@ -1393,6 +1146,9 @@ export class AppoSync {
    * journal, and after removing someone.
    */
   private async rekey(name: string) {
+    // Prima di ricifrare, incorpora le modifiche già presenti sul server.
+    // Un errore di rete interrompe l'operazione prima del reset.
+    await this.withCurrentKey(() => this.pull());
     const state = await this.requireState();
     const id = this.ownJournalId(state);
     const journalKey = generateDataKey();
@@ -1406,7 +1162,7 @@ export class AppoSync {
     const { epoch } = await this.request<{ epoch: number }>(
       "POST",
       `/spaces/${encodeURIComponent(id)}/reset`,
-      {},
+      { seq: state.seq, epoch: state.epoch ?? 0 },
       state.token
     );
     await this.writeMeta(id, {
@@ -1544,12 +1300,15 @@ export class AppoSync {
         items: { id: string; seq: number; data: string | null }[];
         seq: number;
         more: boolean;
+        role?: "read" | "write";
       }>(
         "GET",
         `/sync/pull?since=${seq}&limit=${PULL_LIMIT}${this.spaceQuery(state)}`,
         undefined,
         state.token
       );
+      if (state.owner && page.role && (await this.requireState()).role !== page.role)
+        await this.setState({ ...(await this.requireState()), role: page.role });
       const ciphers = page.items
         .filter((i) => !!i.data)
         .map((i) => JSON.parse(i.data!) as Cipher<"base64">);

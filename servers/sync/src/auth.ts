@@ -29,14 +29,7 @@ the device, so the server cannot decrypt anything.
 import { WaitUntil, queueAlert } from "./alerts";
 import { checkCode, verificationEnabled } from "./verify";
 import { checkSetupToken, isAdmin } from "./admin";
-import {
-  endAuthSession,
-  endAuthSessions,
-  hasAuthCookie,
-  hasTwoFactor,
-  sessionUser,
-  syncAuthAccounts
-} from "./better-auth";
+import { betterSession, betterSignIn, endBetterSession } from "./better-auth";
 import { D1Database, Env, User } from "./types";
 import {
   HttpError,
@@ -72,7 +65,7 @@ export async function ipKey(request: Request, secret: string) {
   return hmac(secret, "ip:" + ip);
 }
 
-async function checkLimit(
+export async function checkLimit(
   db: D1Database,
   key: string,
   limit: { max: number; window: number }
@@ -89,7 +82,7 @@ async function checkLimit(
     );
 }
 
-async function recordAttempt(db: D1Database, ...keys: string[]) {
+export async function recordAttempt(db: D1Database, ...keys: string[]) {
   const t = now();
   await db.batch([
     // Old entries are pruned as we go, so the table stays small.
@@ -104,7 +97,7 @@ async function verifier(serverSalt: string, authKey: string) {
   return sha256(serverSalt, ":", authKey);
 }
 
-async function createSession(db: D1Database, userId: number) {
+async function createSession(db: D1Database, userId: number, ttl = SESSION_TTL) {
   const token = randomBase64(32);
   const t = now();
   await db.batch([
@@ -113,7 +106,7 @@ async function createSession(db: D1Database, userId: number) {
       .prepare(
         `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)`
       )
-      .bind(await sha256(token), userId, t + SESSION_TTL)
+      .bind(await sha256(token), userId, t + ttl)
   ]);
   return token;
 }
@@ -121,53 +114,23 @@ async function createSession(db: D1Database, userId: number) {
 /** Returns the signed-in user for a request, or throws 401. */
 export async function authenticate(db: D1Database, request: Request) {
   const header = request.headers.get("Authorization") || "";
-  const bearer = /^Bearer (\S{20,300})$/.exec(header);
-  const legacy = /^[A-Za-z0-9+/=]{20,100}$/.test(bearer?.[1] || "");
-  let row: (User & { token_hash: string }) | null | undefined;
-  if (bearer && legacy)
-    row = await db
-      .prepare(
-        `SELECT u.*, s.token_hash AS token_hash FROM sessions s
-         JOIN users u ON u.id = s.user_id
-         WHERE s.token_hash = ? AND s.expires_at > ?`
-      )
-      .bind(await sha256(bearer[1]), now())
-      .first<User & { token_hash: string }>();
-  else if (bearer)
-    // A Better Auth session token (signed), sent by the app.
-    row = await sessionUser(db, request);
-  else if (hasAuthCookie(request)) {
-    // A Better Auth session cookie. Cookies go with every request to this
-    // site, so a change must also come from a page of this site.
-    const origin = request.headers.get("Origin");
-    if (
-      request.method !== "GET" &&
-      origin !== null &&
-      origin !== new URL(request.url).origin
-    )
-      throw new HttpError(403, "bad_origin");
-    row = await sessionUser(db, request);
+  if (/^Bearer [^\s]*\.[^\s]+$/.test(header)) {
+    const user = await betterSession(db, request);
+    if (!user) throw new HttpError(401, "unauthorized");
+    return user;
   }
-  if (!row) throw new HttpError(401, "unauthorized");
-  if (row.suspended)
-    throw new HttpError(403, "account_suspended", "This account is suspended.");
-  // "Last seen", for the admin; written at most every 10 minutes.
-  const t = now();
-  if (!row.last_seen || t - row.last_seen > 10 * 60 * 1000)
-    await db
-      .prepare(`UPDATE users SET last_seen = ? WHERE id = ?`)
-      .bind(t, row.id)
-      .run();
-  return row;
-}
-
-/** Whether sign-ups are open: the env can close them, and so can the admin. */
-export async function registrationOpen(db: D1Database, env: Env) {
-  if (env.REGISTRATION_OPEN === "false") return false;
+  const match = /^Bearer ([A-Za-z0-9+/=]{20,100})$/.exec(header);
+  if (!match) throw new HttpError(401, "unauthorized");
   const row = await db
-    .prepare(`SELECT value FROM meta WHERE key = 'registration'`)
-    .first<{ value: string }>();
-  return row?.value !== "closed";
+    .prepare(
+      `SELECT u.*, s.token_hash AS token_hash FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE u.access_state = 'active' AND s.token_hash = ? AND s.expires_at > ?`
+    )
+    .bind(await sha256(match[1]), now())
+    .first<User & { token_hash: string }>();
+  if (!row) throw new HttpError(401, "unauthorized");
+  return row;
 }
 
 /**
@@ -224,18 +187,24 @@ export async function register(
   secret: string,
   env: Env,
   request: Request,
-  waitUntil?: WaitUntil
+  waitUntil?: WaitUntil,
+  verifiedEnrollment = false
 ) {
   const body = await readJson(request, 16 * 1024);
-  // Closed sign-ups still let the admin make their own account.
-  if (body.setupToken === undefined && !(await registrationOpen(db, env)))
-    throw new HttpError(
-      403,
-      "registration_closed",
-      "New accounts are closed on this site."
-    );
   // New accounts are an e-mail address.
   const username = normalizeEmail(body.username);
+  if (env.FIRST_USER_ADMIN === "true" && !env.ADMIN_EMAIL && env.ACTIVATION_TO &&
+      !env.ACTIVATION_FROM && (username !== env.ACTIVATION_TO || !verificationEnabled(env)))
+    throw new HttpError(403,"registration_closed");
+  if (env.ACTIVATION_FROM && (username === env.ACTIVATION_TO || username === env.ACTIVATION_FROM)) throw new HttpError(409,"username_taken");
+  const invited = !!(await db.prepare("SELECT email FROM hq_invites WHERE email = ?")
+    .bind(username).first());
+  const firstUserMode = env.FIRST_USER_ADMIN === "true";
+  const bootstrap = firstUserMode && !env.ADMIN_EMAIL;
+  if (env.REGISTRATION_OPEN === "false" && !invited && !bootstrap)
+    throw new HttpError(403, "registration_closed");
+  if (body.inviteOnly === true && (!invited || !verificationEnabled(env)))
+    throw new HttpError(403, "invite_required");
   const salt = requireBase64(body.salt, "salt", 16, 32);
   const authKey = requireBase64(body.authKey, "authKey", 32, 64);
   const keyBundle = requireString(body.keyBundle, "keyBundle", MAX_KEY_BUNDLE);
@@ -256,17 +225,27 @@ export async function register(
   if (exists) throw new HttpError(409, "username_taken");
   // The address must be the person's own (when the site verifies e-mails).
   // The admin's first access uses a token from the temporary password.
+  if (!firstUserMode && isAdmin(env, username) && body.setupToken === undefined)
+    throw new HttpError(403, "admin_setup_required");
+  if (firstUserMode && body.setupToken !== undefined)
+    throw new HttpError(403, "legacy_setup_disabled");
   if (body.setupToken !== undefined)
     await checkSetupToken(secret, env, username, body.setupToken);
-  else await checkCode(db, secret, env, username, body.emailCode);
+  else if (!verifiedEnrollment) await checkCode(db, secret, env, username, body.emailCode);
 
   const serverSalt = randomBase64(16);
-  const result = await db
-    .prepare(
+  const [inserted] = await db.batch([
+    db.prepare(
       `INSERT OR IGNORE INTO users
        (username, salt, verifier, server_salt, key_bundle,
-        recovery_verifier, recovery_server_salt, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+        recovery_verifier, recovery_server_salt, created_at, access_state)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, CASE
+         WHEN ? = 1 OR (? = 1 AND NOT EXISTS (SELECT 1 FROM users)
+           AND NOT EXISTS (SELECT 1 FROM meta WHERE key = 'first_admin_email'))
+           OR (? = 1 AND EXISTS (SELECT 1 FROM hq_invites WHERE email = ?))
+         THEN 'active' ELSE 'pending' END
+       WHERE ? = 0 OR EXISTS (SELECT 1 FROM hq_invites WHERE email = ?)
+       RETURNING id, access_state`
     )
     .bind(
       username,
@@ -276,98 +255,27 @@ export async function register(
       keyBundle,
       recoveryVerifier,
       recoverySalt,
-      now()
-    )
-    .first<{ id: number }>();
-  if (!result) throw new HttpError(409, "username_taken");
-  await syncAuthAccounts(db, env);
+      now(),
+      !firstUserMode && isAdmin(env, username) ? 1 : 0,
+      firstUserMode ? 1 : 0,
+      verificationEnabled(env) ? 1 : 0,
+      username,
+      body.inviteOnly === true ? 1 : 0,
+      username
+    ),
+    db.prepare(`INSERT OR IGNORE INTO meta (key, value)
+      SELECT 'first_admin_email', username FROM users WHERE ? = 1
+      ORDER BY id LIMIT 1`).bind(firstUserMode ? 1 : 0),
+    db.prepare(`DELETE FROM hq_invites WHERE email = ? AND EXISTS
+      (SELECT 1 FROM users WHERE username = ?)`).bind(username, username)
+  ]);
+  const result = inserted.results[0] as { id: number; access_state: string } | undefined;
+  if (!result) throw new HttpError(409, "registration_unavailable");
   await recordAttempt(db, "reg:" + ip);
-  const token = await createSession(db, result.id);
-  await db
-    .prepare(`UPDATE users SET last_seen = ? WHERE id = ?`)
-    .bind(now(), result.id)
-    .run();
   await queueAlert(env, request, waitUntil, "register", username);
 
-  return json({ token }, 201);
-}
-
-// POST /api/auth/reset  { username, emailCode, salt, authKey, keyBundle,
-//                         recoveryAuthKey }
-// Forgotten password and no recovery key: the code sent to the account's
-// e-mail proves the address is theirs. Everything stored online is erased,
-// because it is encrypted with the lost password and can't be read anyway,
-// and the account starts again, empty, with the new password.
-export async function resetAccount(
-  db: D1Database,
-  secret: string,
-  env: Env,
-  request: Request,
-  waitUntil?: WaitUntil
-) {
-  const body = await readJson(request, 16 * 1024);
-  // The admin can also prove it's them with the temporary password set on
-  // the server (a setup token from auth/first-access).
-  const bySetupToken = body.setupToken !== undefined;
-  if (!bySetupToken && !verificationEnabled(env))
-    throw new HttpError(
-      400,
-      "reset_unavailable",
-      "This site can't send e-mail codes yet, so a forgotten password can't be reset here. Ask the administrator to delete your account, then create it again."
-    );
-  const username = normalizeEmail(body.username);
-  const salt = requireBase64(body.salt, "salt", 16, 32);
-  const authKey = requireBase64(body.authKey, "authKey", 32, 64);
-  const keyBundle = requireString(body.keyBundle, "keyBundle", MAX_KEY_BUNDLE);
-  const [recoveryVerifier, recoverySalt] = await recoveryColumns(
-    body.recoveryAuthKey
-  );
-  if (bySetupToken)
-    await checkSetupToken(secret, env, username, body.setupToken);
-  else await checkCode(db, secret, env, username, body.emailCode);
-  const user = await db
-    .prepare(`SELECT * FROM users WHERE username = ?`)
-    .bind(username)
-    .first<User>();
-  if (!user)
-    throw new HttpError(
-      404,
-      "no_account",
-      "There is no account with this e-mail."
-    );
-  if (user.suspended)
-    throw new HttpError(403, "account_suspended", "This account is suspended.");
-  if (await hasTwoFactor(db, user.id))
-    throw new HttpError(
-      403,
-      "two_factor_required",
-      "This account uses two-step sign-in. Update the app to reset it."
-    );
-
-  await removeUserData(db, env, user.id);
-  const serverSalt = randomBase64(16);
-  await db
-    .prepare(
-      `UPDATE users SET salt = ?, verifier = ?, server_salt = ?, key_bundle = ?,
-         recovery_verifier = ?, recovery_server_salt = ?,
-         public_key = NULL, private_key_box = NULL, last_seen = ?
-       WHERE id = ?`
-    )
-    .bind(
-      salt,
-      await verifier(serverSalt, authKey),
-      serverSalt,
-      keyBundle,
-      recoveryVerifier,
-      recoverySalt,
-      now(),
-      user.id
-    )
-    .run();
-  await syncAuthAccounts(db, env);
-  const token = await createSession(db, user.id);
-  await queueAlert(env, request, waitUntil, "reset", username);
-  return json({ token });
+  if (result.access_state !== "active") return json({ pending: true }, 202);
+  return json({ token: await createSession(db, result.id) }, 201);
 }
 
 // POST /api/auth/login     { username, authKey }
@@ -415,22 +323,15 @@ export async function login(
     );
   }
 
-  if (user.suspended)
-    throw new HttpError(403, "account_suspended", "This account is suspended.");
-  // Two-step sign-in is checked by the new sign-in (/api/auth/sign-in).
-  // The recovery key, a long random secret, still works on its own, so a
-  // lost phone and a forgotten password don't lock the account for good.
-  if (mode === "password" && (await hasTwoFactor(db, user.id)))
-    throw new HttpError(
-      403,
-      "two_factor_required",
-      "This account uses two-step sign-in. Update the app to sign in."
-    );
-  const token = await createSession(db, user.id);
-  await db
-    .prepare(`UPDATE users SET last_seen = ? WHERE id = ?`)
-    .bind(now(), user.id)
-    .run();
+  if (user.access_state !== "active")
+    throw new HttpError(403, "account_inactive", user.access_state === "pending"
+      ? "Account in attesa di approvazione."
+      : "Account sospeso. Contatta l’amministratore.");
+  const panel = request.headers.get("X-HQ-Panel") === "1";
+  if (panel && !isAdmin(env, user.username)) throw new HttpError(403, "not_admin");
+  const token = mode === "password"
+    ? await betterSignIn(db, request, username, key)
+    : await createSession(db, user.id, panel ? 900000 : SESSION_TTL);
   await queueAlert(
     env,
     request,
@@ -444,12 +345,12 @@ export async function login(
 // POST /api/auth/logout
 export async function logout(db: D1Database, request: Request) {
   const user = await authenticate(db, request);
-  await (user.token_hash.startsWith("ba:")
-    ? endAuthSession(db, user.token_hash.slice(3))
-    : db
-        .prepare(`DELETE FROM sessions WHERE token_hash = ?`)
-        .bind(user.token_hash)
-  ).run();
+  if (user.token_hash.startsWith("ba:"))
+    await endBetterSession(db, user.token_hash.slice(3));
+  else await db
+    .prepare(`DELETE FROM sessions WHERE token_hash = ?`)
+    .bind(user.token_hash)
+    .run();
   return json({ ok: true });
 }
 
@@ -505,7 +406,7 @@ export async function publicKey(db: D1Database, request: Request, url: URL) {
   await authenticate(db, request);
   const username = normalizeUsername(url.searchParams.get("email"));
   const row = await db
-    .prepare(`SELECT username, public_key FROM users WHERE username = ?`)
+    .prepare(`SELECT username, public_key FROM users WHERE username = ? AND access_state = 'active'`)
     .bind(username)
     .first<{ username: string; public_key: string | null }>();
   if (!row) throw new HttpError(404, "no_such_user");
@@ -543,14 +444,8 @@ export async function changePassword(
     body.newUsername === undefined
       ? user.username
       : normalizeEmail(body.newUsername);
-  if (username !== user.username) {
-    const taken = await db
-      .prepare(`SELECT id FROM users WHERE username = ?`)
-      .bind(username)
-      .first();
-    if (taken) throw new HttpError(409, "username_taken");
-    await checkCode(db, secret, env, username, body.emailCode);
-  }
+  if (username !== user.username)
+    throw new HttpError(403, "email_locked", "L’email identifica l’account approvato.");
   const serverSalt = randomBase64(16);
   await db.batch([
     db
@@ -572,9 +467,56 @@ export async function changePassword(
     db
       .prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`)
       .bind(user.id, user.token_hash),
-    endAuthSessions(db, user.id, user.token_hash)
+    db.prepare("DELETE FROM recovery_resets WHERE user_id = ?").bind(user.id)
   ]);
-  await syncAuthAccounts(db, env);
+  return json({ ok: true });
+}
+
+/** Start a fresh encrypted account vault after proving control of the email.
+ * The old vault cannot be decrypted without its recovery key. Keep the
+ * account identity and access approval, but discard its live server data.
+ */
+export async function startOver(db: D1Database, env: Env, request: Request) {
+  const body = await readJson(request, 16 * 1024);
+  if (body.confirmDataLoss !== true) throw new HttpError(400, "confirmation_required");
+  const username = normalizeEmail(body.username);
+  const token = requireString(body.resetToken, "resetToken", 128);
+  const salt = requireBase64(body.salt, "salt", 16, 32);
+  const authKey = requireBase64(body.authKey, "authKey", 32, 64);
+  const keyBundle = requireString(body.keyBundle, "keyBundle", MAX_KEY_BUNDLE);
+  const recoveryKey = requireBase64(body.recoveryAuthKey, "recoveryAuthKey", 32, 64);
+  const serverSalt = randomBase64(16);
+  const passwordVerifier = await verifier(serverSalt, authKey);
+  const [recoveryVerifier, recoverySalt] = await recoveryColumns(recoveryKey);
+  // Claim the short-lived, single-use email token before changing any data.
+  const claim = await db.prepare(`DELETE FROM recovery_resets
+    WHERE token_hash = ? AND expires_at > ? AND user_id IN
+      (SELECT id FROM users WHERE username = ? AND access_state = 'active')
+    RETURNING user_id`).bind(await sha256(token), now(), username).first<{ user_id: number }>();
+  if (!claim) throw new HttpError(403, "invalid_reset_link", "Collegamento scaduto o già utilizzato.");
+  const id = claim.user_id;
+  const files = env.FILES
+    ? (await db.prepare("SELECT id FROM files WHERE user_id = ?").bind(id).all<{ id: string }>()).results
+    : [];
+  await db.batch([
+    db.prepare(`UPDATE users SET salt = ?, verifier = ?, server_salt = ?, key_bundle = ?,
+      recovery_verifier = ?, recovery_server_salt = ?, seq = 0, bytes = 0,
+      public_key = NULL, private_key_box = NULL WHERE id = ?`)
+      .bind(salt, passwordVerifier, serverSalt, keyBundle, recoveryVerifier, recoverySalt, id),
+    db.prepare("DELETE FROM items WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM files WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM spaces WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM public_journals WHERE owner_id = ?").bind(id),
+    db.prepare("DELETE FROM shares WHERE owner_id = ? OR member_id = ?").bind(id, id),
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM session WHERE userId = 'appo-u' || ?").bind(id),
+    db.prepare("UPDATE hq_panel SET session_hash = NULL, expiry = NULL WHERE uid = ?").bind(id)
+  ]);
+  if (env.FILES) {
+    const keys = files.map((file) => `${id}/${file.id}`);
+    for (let i = 0; i < keys.length; i += 1000)
+      await env.FILES.delete(keys.slice(i, i + 1000)).catch(() => console.error("Old attachment cleanup failed"));
+  }
   return json({ ok: true });
 }
 
@@ -585,6 +527,7 @@ export async function deleteAccount(
   request: Request
 ) {
   const user = await authenticate(db, request);
+  if (isAdmin(env, user.username)) throw new HttpError(403, "protected_admin");
   const body = await readJson(request, 4 * 1024);
   await confirmAuthKey(user, body);
   await removeUser(db, env, user.id);
@@ -593,13 +536,6 @@ export async function deleteAccount(
 
 /** Deletes an account and everything it stored, files included. */
 export async function removeUser(db: D1Database, env: Env, userId: number) {
-  await removeUserData(db, env, userId);
-  await db.prepare(`DELETE FROM users WHERE id = ?`).bind(userId).run();
-  await syncAuthAccounts(db, env);
-}
-
-/** Erases what an account stored (journals, files, shares, sessions). */
-async function removeUserData(db: D1Database, env: Env, userId: number) {
   if (env.FILES) {
     const files = await db
       .prepare(`SELECT id FROM files WHERE user_id = ?`)
@@ -610,14 +546,18 @@ async function removeUserData(db: D1Database, env: Env, userId: number) {
       await env.FILES.delete(keys.slice(i, i + 1000));
   }
   await db.batch([
+    db.prepare(`DELETE FROM backup_shares WHERE owner_id = ? OR member_id = ?`).bind(userId, userId),
+    db.prepare(`DELETE FROM backup_accounts WHERE user_id = ?`).bind(userId),
     db.prepare(`DELETE FROM items WHERE user_id = ?`).bind(userId),
     db.prepare(`DELETE FROM files WHERE user_id = ?`).bind(userId),
     db.prepare(`DELETE FROM spaces WHERE user_id = ?`).bind(userId),
+    db.prepare("DELETE FROM public_journals WHERE owner_id = ?").bind(userId),
     db
       .prepare(`DELETE FROM shares WHERE owner_id = ? OR member_id = ?`)
       .bind(userId, userId),
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(userId),
-    endAuthSessions(db, userId)
+    db.prepare("DELETE FROM recovery_resets WHERE user_id = ?").bind(userId),
+    db.prepare(`DELETE FROM users WHERE id = ?`).bind(userId)
   ]);
 }
 

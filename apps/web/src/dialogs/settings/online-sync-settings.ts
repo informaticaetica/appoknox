@@ -26,8 +26,6 @@ import { db } from "../../common/db";
 import { showToast } from "../../utils/toast";
 import { getTimeAgo } from "@notesnook/common";
 import { JournalSetupDialog } from "../journal-setup-dialog";
-import { TwoFactorSetupDialog } from "../two-factor-setup-dialog";
-import { L } from "../../common/start-text";
 import {
   JOURNAL_EXTENSION,
   DEFAULT_JOURNAL_NAME
@@ -35,63 +33,6 @@ import {
 
 const onSyncState = (listener: (state: unknown, prev: unknown) => void) =>
   useOnlineSyncStore.subscribe((s) => s.username, listener);
-
-async function manageTwoFactor() {
-  // undefined: a session from before Better Auth; turning it on upgrades it.
-  const enabled = await db.appoSync.twoFactorEnabled().catch(() => undefined);
-  const passwordInput = {
-    password: {
-      label: L("Online password", "Password online"),
-      autoComplete: "current-password"
-    }
-  };
-  if (enabled) {
-    const ok = await showPasswordDialog({
-      title: L("Turn off two-step sign-in", "Disattiva la verifica in due passaggi"),
-      subtitle: L(
-        "Signing in will ask only for the password again.",
-        "L'accesso chiederà di nuovo solo la password."
-      ),
-      inputs: passwordInput,
-      validate: async ({ password }) => {
-        await db.appoSync.disableTwoFactor(password).catch(() => {
-          throw new Error(L("Wrong password.", "Password sbagliata."));
-        });
-        return true;
-      }
-    });
-    if (ok)
-      showToast("success", L("Two-step sign-in is off", "Verifica in due passaggi disattivata"));
-    return;
-  }
-  let setup: { totpURI: string; backupCodes: string[] } | undefined;
-  const ok = await showPasswordDialog({
-    title: L("Turn on two-step sign-in", "Attiva la verifica in due passaggi"),
-    subtitle: L(
-      "Type your online password to start.",
-      "Scrivi la tua password online per cominciare."
-    ),
-    inputs: passwordInput,
-    validate: async ({ password }) => {
-      setup = await db.appoSync
-        .enableTwoFactor(password)
-        .catch((e: { code?: string }) => {
-          throw new Error(
-            e?.code === "already_on"
-              ? L(
-                  "Two-step sign-in is already on for this account.",
-                  "La verifica in due passaggi è già attiva per questo account."
-                )
-              : L("Wrong password.", "Password sbagliata.")
-          );
-        });
-      return true;
-    }
-  });
-  if (!ok || !setup) return;
-  if (await TwoFactorSetupDialog.show(setup))
-    showToast("success", L("Two-step sign-in is on", "Verifica in due passaggi attiva"));
-}
 
 const isSignedIn = () => !!useOnlineSyncStore.getState().username;
 
@@ -129,12 +70,12 @@ export const OnlineSyncSettings: SettingsGroup[] = [
       },
       {
         key: "online-sync-mode",
-        title: "Not online yet",
+        title: "Accesso account",
         keywords: ["sync", "online", "account", "local", "sign in", "login"],
         description: () =>
           useOnlineSyncStore.getState().available
-            ? "Journals live online. This one is still only on this device: sign in or create an account to put it online, end-to-end encrypted."
-            : "Your journal is only on this device. Online sync is not set up on this server.",
+            ? "Accedi al tuo account per aprire i quaderni online."
+            : "Connessione online temporaneamente non disponibile.",
         onStateChange: (listener) =>
           useOnlineSyncStore.subscribe((s) => s.available, listener),
         isHidden: isSignedIn,
@@ -250,20 +191,29 @@ export const OnlineSyncSettings: SettingsGroup[] = [
       },
       {
         key: "online-sync-admin",
-        title: "Admin dashboard",
+        title: "Utenti (admin)",
         keywords: ["admin", "accounts", "users"],
         description:
-          "You are this site's admin. The control panel is at /hq (opens in a new tab): totals, every account (email, last use, journals, space), suspend, sign out or delete an account, open or close sign-ups. Nobody, admin included, can read the journals.",
+          "Approva le richieste, sospendi o riattiva gli account online. I diari restano cifrati.",
         onStateChange: (listener) =>
           useOnlineSyncStore.subscribe((s) => s.isAdmin, listener),
         isHidden: () => !useOnlineSyncStore.getState().isAdmin,
         components: [
           {
             type: "button",
-            title: "Open HQ",
+            title: "Apri pannello gestione utenti",
             variant: "secondary",
-            action: () => {
-              window.open("/hq", "_blank", "noopener");
+            action: async () => {
+              // HQ usa il pannello autonomo con sessione amministrativa,
+              // che comprende inviti, recupero password e backup.
+              if (IS_HQ_RELEASE) {
+                window.open("/hq?panel=1", "_blank", "noopener,noreferrer");
+                return;
+              }
+              const { AdminAccountsDialog } = await import(
+                "../admin-accounts-dialog"
+              );
+              await AdminAccountsDialog.show({});
             }
           }
         ]
@@ -338,44 +288,21 @@ export const OnlineSyncSettings: SettingsGroup[] = [
         ]
       },
       {
-        key: "online-sync-two-factor",
-        title: L("Two-step sign-in", "Verifica in due passaggi"),
-        keywords: ["2fa", "two factor", "authenticator", "totp", "otp"],
-        description: L(
-          "Besides the password, signing in asks for a code from an authenticator app on your phone. Backup codes work if you lose the phone.",
-          "Oltre alla password, l'accesso chiede un codice da un'app di autenticazione sul telefono. I codici di riserva servono se perdi il telefono."
-        ),
-        isHidden: () =>
-          !isSignedIn() ||
-          !useOnlineSyncStore.getState().username?.includes("@"),
-        components: [
-          {
-            type: "button",
-            title: L("Turn on or off", "Attiva o disattiva"),
-            variant: "secondary",
-            action: manageTwoFactor
-          }
-        ]
-      },
-      {
         key: "online-sync-local",
-        title: "Switch back to local only",
-        description:
-          "Stops syncing on this device and signs out. Your notes stay on this device, and the online copy stays on the server until you delete the account.",
-        // Journals live online: only offered when the server has no sync.
-        isHidden: () =>
-          !isSignedIn() || useOnlineSyncStore.getState().available,
+        title: "Esci dall’account online",
+        description: "Chiude la sessione online. I quaderni restano cifrati.",
+        isHidden: () => !isSignedIn(),
         components: [
           {
             type: "button",
-            title: "Switch to local only",
+            title: "Esci",
             variant: "secondary",
             action: async () => {
               const ok = await ConfirmDialog.show({
-                title: "Switch to local only?",
+                title: "Vuoi uscire dall’account?",
                 message:
-                  "This device stops syncing. You can sign in again later.",
-                positiveButtonText: "Switch to local only",
+                  "Per accedere nuovamente sarà richiesta l’autenticazione.",
+                positiveButtonText: "Esci",
                 negativeButtonText: "Cancel"
               });
               if (ok) await useOnlineSyncStore.getState().signOut();

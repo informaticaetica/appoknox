@@ -47,12 +47,12 @@ export type {
   AppoSyncState,
   OnlineJournal,
   SharedJournal,
-  JournalMember,
-  AdminUser,
-  AdminStats
+  JournalMember
 } from "./api/appo-sync/index.js";
 export { textBeforeMerge } from "./api/appo-sync/merger.js";
 export { sanitizeTag } from "./collections/tags.js";
 export { default as DataURL } from "./utils/dataurl.js";
 export { type ResolveInternalLink } from "./content-types/tiptap.js";
 export type * from "./api/wrapped.js";
+
+export { deriveAccountKeys, openKeyBundle } from "./api/appo-sync/keys.js";

@@ -24,7 +24,11 @@ import { APPO_CODENAME_FIRST_VERSION, APPO_CODENAMES } from "./appo-codenames";
  * so it is easy to see which build is loaded. Raise it by 0.01 in every
  * pull request; the code name follows from the version (appo-codenames.ts).
  */
-export const APPO_VERSION = "1.21";
+export const APPO_VERSION = "1.41";
+
+/** The WordPress package is isolated from HQ data and opens local journals. */
+export const ONLINE_JOURNALS_ENABLED =
+  !(typeof IS_WORDPRESS_RELEASE !== "undefined" && IS_WORDPRESS_RELEASE);
 
 /** Code name of the running version (one motivational word), if any. */
 export function appoCodename(): string | undefined {

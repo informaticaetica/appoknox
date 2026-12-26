@@ -27,6 +27,7 @@ import { strings } from "@notesnook/intl";
 import { NNCrypto } from "./nncrypto";
 import { flushPendingSaves } from "../utils/pending-saves";
 import { notifyUnlock } from "../utils/unlock-alert";
+import type { ImportedNode } from "../common/appotree-io";
 import type { JournalEntry, PendingJournalSetup } from "../common/journals";
 
 // Key chain credentials:
@@ -94,17 +95,21 @@ const defaultSecrets = {
   /** The journals (.appo) on this device; see common/journals.ts. */
   journals: [] as JournalEntry[],
   activeJournal: "",
+  lastOnlineJournal: "",
   /** Database keys of the journals other than the first, base64. */
   journalKeys: {} as Record<string, string>,
-  /** Key of the encrypted backups, from the backup password (auto-backup.ts). */
-  backupKey: null as { key: string; salt: string } | null,
   /** Set up a journal on its first open (name, online session). */
-  pendingJournalSetup: null as PendingJournalSetup | null
+  pendingJournalSetup: null as PendingJournalSetup | null,
+  /** Pending backup contents are encrypted under the device key. */
+  pendingJournalImports: {} as Record<
+    string,
+    { name: string; nodes: ImportedNode[] }
+  >
 };
 type Secrets = typeof defaultSecrets;
 
 /** Minutes of inactivity before the journal locks itself. */
-export const DEFAULT_LOCK_AFTER = 5;
+export const DEFAULT_LOCK_AFTER = 10;
 export const DEFAULT_ITERATIONS = 100000;
 const FALLBACK_ITERATIONS = 650000;
 const encoder = new TextEncoder();
@@ -154,6 +159,7 @@ class KeyStore extends BaseStore<KeyStore> {
   #wrappingKeyId = "wrappingKey";
   #key?: CryptoKey;
   #unlockListeners: (() => void)[] = [];
+  #locking = false;
 
   credentials: SerializableCredential[] = [];
   secrets: Record<string, EncryptedData> = {};
@@ -322,16 +328,38 @@ class KeyStore extends BaseStore<KeyStore> {
     this.#key = undefined;
   };
 
-  relock = async () => {
-    // Write any edit that is still waiting to be saved first: the reload
-    // below would otherwise drop it.
+  relock = async (reason: "lock" | "switch" = "lock") => {
+    if (this.#locking) return;
+    this.#locking = true;
+    // Flush edits before deciding whether the account can be signed out.
     await flushPendingSaves().catch(() => {});
+    await import("../stores/editor-store").then(({useEditorStore}) => useEditorStore.getState().rememberActiveNode()).catch(() => undefined);
+    if (reason === "lock") {
+      try {
+        const { logoutIfJournalUnmodified } = await import(
+          "../common/journal-lock"
+        );
+        if (await logoutIfJournalUnmodified())
+          sessionStorage.setItem("appojournal.onlineLogout", "1");
+      } catch {
+        // If activity cannot be verified, keep the ordinary encrypted lock.
+      }
+    }
     this.#key = undefined;
     this.set({ isLocked: true });
     // Hiding the UI isn't enough: the open database and decrypted notes stay
     // in memory. Reloading throws all of that away, and the app starts
     // again behind the lock screen.
-    window.location.reload();
+    // Older installed service workers can serve an old app shell on reload.
+    // The HQ launch route is excluded from their offline navigation cache.
+    const hqHost = ["hq.digireale.com", "digireale-hq.pages.dev", "dev.digireale.com", "digireale-dev.pages.dev"].includes(
+      window.location.hostname
+    );
+    if (!IS_DESKTOP_APP && hqHost && navigator.onLine) {
+      window.location.replace("/hq?app=1");
+    } else {
+      window.location.reload();
+    }
   };
 
   /**

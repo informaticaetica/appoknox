@@ -27,19 +27,15 @@ What is **not** encrypted: layout preferences such as sidebar order, pane sizes 
 - The app locks after **5 minutes** without activity. You can shorten this, or choose "Immediately" to also lock whenever you switch away from the tab. The lock can't be turned off.
 - Locking **reloads the app**, so the unlocked key and decrypted entries are wiped from memory, not just hidden.
 
-## Online journals, end-to-end encrypted
+## Local only by default, optional encrypted sync
 
-Journals live **online**, in an account, so they can be opened from any computer; each device also keeps an encrypted copy, so they work without a connection. A journal only on one device is offered only when the server has no online sync set up. There are no payments, analytics or announcements. The site sends a strict **Content-Security-Policy** (`connect-src 'self'`), so the browser itself refuses to connect to any other server, even if some leftover code tried to.
+Out of the box Appojournal is **local only**: no account, no sync, no payments, analytics or announcements. The site sends a strict **Content-Security-Policy** (`connect-src 'self'`), so the browser itself refuses to connect to any other server, even if some leftover code tried to.
 
-Online sync (Settings → Storage and sync) is end-to-end encrypted:
+You can turn on **online sync** in Settings → Online sync, and turn it off again at any time. It is end-to-end encrypted:
 
 1. Your account name is your **e-mail address** (it is how others find you to share a journal; it is not used for password resets) and you pick an **online password**. The password never leaves your device: Argon2id (64 MiB) and HKDF turn it into an *auth key*, which is sent to sign in, and an *encryption key*, which is not.
 2. A random 256-bit **data key** encrypts every synced item (entries, notebooks, tags, settings), together with its type, before upload. The server stores it only wrapped by your encryption key and by your **recovery key**.
 3. The **recovery key** is shown once when you create the account. With it you can set a new password if you forget yours. Without the password *and* the recovery key, nobody can open the online copy, including us.
-
-   **Forgotten password and no recovery key.** "Forgot password?" sends a 6-digit code to the account's e-mail (only when the site sends e-mail codes). With that code the server erases everything the account stored online (it is encrypted with the lost password, so nobody can read it anyway) and the account starts again, empty, with a new password and a new recovery key. Shared journals the account owned are erased too; journals others shared with it must be shared again. The administrator can do the same without e-mail codes by signing in with the temporary password set on the server (the `ADMIN_TEMP_PASSWORD` secret), which should be removed right after use.
-
-   **Forgotten device passphrase.** It cannot be recovered. "Forgot your passphrase?" on the unlock screen erases every journal on that device (databases, files, keys) and goes back to the start screen. Online journals are not touched: sign in again to download them.
 4. Item ids are hashed with a key derived from the data key, so the server can't even tell which items belong together.
 5. The sync server runs on the same site (`/api`), so the Content-Security-Policy stays `connect-src 'self'`.
 
@@ -50,12 +46,6 @@ What the sync server **can** see: your e-mail address, who you share journals wi
 **Several journals.** You can keep more than one journal (`Name.appo`), on the device and in your account. On the device each journal is a separate encrypted database with its own random key; those keys are stored locked by your passphrase, and removing a journal erases its key and its database. In your account each journal is a separate *space* with a random id; its name is encrypted with your data key, so the server sees only how many journals you have, not what they are called.
 
 **Shared journals.** You can share an online journal with other accounts, by e-mail, as *read only* or *read and write*. A shared journal has its own random key. It is sealed (ECDH P-256 + AES-GCM) to each member's public key, so the server never has it. Each account shows a **security code** (Settings → Storage and sync); comparing codes with the other person, by phone or in person, proves that the server did not swap the keys. Removing a member gives the journal a new key, so they can't read what is written afterwards; a copy already on their device stays there. Read-only members are enforced by the server, which refuses their uploads.
-
-**Encrypted backups.** While the journal is open, Appojournal offers an encrypted backup every 2 hours and whenever the notes have grown by 5000 characters (Settings → Backups also has "Save encrypted backup"). The backup is a `.nnbackupz` file encrypted (XChaCha20-Poly1305) with a key made from a *backup password* you choose on the first backup: Argon2id (64 MiB), then Argon2i with a random salt stored in the file. The key is kept on the device, locked by your passphrase like the journal keys. Restoring asks for the backup password. Attachments are not in these backups yet.
-
-**Sign-in library.** Accounts are moving to [Better Auth](https://better-auth.com), an open source (MIT) sign-in library, running on the same server. It only ever sees the auth key, never your password or the encryption key, so it can't read journals either. E-mail accounts sign in through it. The app keeps one session token per journal inside the encrypted local database (never in localStorage) and sends it as a signed bearer token; the cookies it uses during a two-step sign-in are httpOnly and SameSite=Strict. It rate-limits sign-in attempts. Its usage reporting (telemetry) is turned off.
-
-**Two-step sign-in.** In Settings > Storage and sync > Two-step sign-in you can require, besides the password, a 6-digit code from an authenticator app (Google Authenticator, Aegis, 2FAS…). Ten one-time backup codes are shown when you turn it on, for a lost phone. The code protects the account on the server; the journal itself stays encrypted with keys derived from your password as before.
 
 **E-mail verification and admin.** The site can require a code sent to your e-mail before an account is created. The site's admin can see the list of accounts (e-mail, date, number of journals, space used) and delete an account, but, like the server, cannot read any journal.
 

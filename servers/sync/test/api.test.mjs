@@ -527,7 +527,9 @@ test("sharing a journal with another account", async () => {
   );
 
   // a new key for the journal: old devices are told to fetch it
-  const reset = await call("POST", "/api/spaces/sh/reset", { token: owner });
+  const reset = await call("POST", "/api/spaces/sh/reset", {
+    token: owner, body: { seq: ownerView.data.seq, epoch: 0 }
+  });
   assert.equal(reset.data.epoch, 1);
   const stale = await call("GET", `/api/sync/pull?since=0&${q}&epoch=0`, {
     token: member
@@ -596,16 +598,6 @@ test("changing the account name to an e-mail address", async () => {
   );
 });
 
-test("password reset by e-mail is off without e-mail codes", async () => {
-  const health = await call("GET", "/api/health");
-  if (health.data.verifyEmail) return;
-  const r = await call("POST", "/api/auth/reset", {
-    body: { username: "x@example.com", salt: b64(16), authKey: b64(32), keyBundle: "kb", emailCode: "123456" }
-  });
-  assert.equal(r.status, 400);
-  assert.equal(r.data.error, "reset_unavailable");
-});
-
 // Needs the server started with ADMIN_EMAIL=admin@example.com and
 // ADMIN_TEMP_PASSWORD=temporary-pass-1 (as `npm run dev` does).
 test("admin: first access with the temporary password, then accounts list", async () => {
@@ -634,33 +626,12 @@ test("admin: first access with the temporary password, then accounts list", asyn
     body: { username: admin, salt: b64(16), authKey: adminKey, keyBundle: "kb", setupToken: first.data.setupToken }
   });
   assert.equal(reg.status, 201);
-  // Once the account exists, the temporary password can only start it
-  // again, empty (forgotten admin password), never sign in to it.
+  const adminToken = reg.data.token;
+  // Once the account exists, the temporary password no longer works.
   const again = await call("POST", "/api/auth/first-access", {
     body: { email: admin, password: "temporary-pass-1" }
   });
-  assert.equal(again.status, 200);
-  assert.equal(again.data.exists, true);
-  const taken = await call("POST", "/api/auth/register", {
-    body: { username: admin, salt: b64(16), authKey: b64(32), keyBundle: "kb", setupToken: again.data.setupToken }
-  });
-  assert.equal(taken.status, 409);
-  const victimToken = (await call("POST", "/api/auth/first-access", {
-    body: { email: admin, password: "temporary-pass-1" }
-  })).data.setupToken;
-  const notMine = await call("POST", "/api/auth/reset", {
-    body: { username: "someone@example.com", salt: b64(16), authKey: b64(32), keyBundle: "kb", setupToken: victimToken }
-  });
-  assert.equal(notMine.status, 403);
-  await call("POST", "/api/sync/push", { token: reg.data.token, body: { items: [{ id: "adm", data: "x" }] } });
-  const reset = await call("POST", "/api/auth/reset", {
-    body: { username: admin, salt: b64(16), authKey: adminKey, keyBundle: "kb2", setupToken: again.data.setupToken }
-  });
-  assert.equal(reset.status, 200);
-  const adminToken = reset.data.token;
-  assert.equal((await call("GET", "/api/account", { token: reg.data.token })).status, 401);
-  const empty = await call("GET", "/api/sync/pull?since=0", { token: adminToken });
-  assert.equal(empty.data.items.length, 0);
+  assert.equal(again.status, 404);
 
   const me = await call("GET", "/api/account", { token: adminToken });
   assert.equal(me.data.isAdmin, true);
@@ -684,64 +655,4 @@ test("admin: first access with the temporary password, then accounts list", asyn
   // Clean up, so the test can run again.
   const bye = await call("DELETE", "/api/account", { token: adminToken, body: { authKey: adminKey } });
   assert.equal(bye.status, 200);
-});
-
-test("admin dashboard: stats, suspend, sign out, close sign-ups", async () => {
-  const health = await call("GET", "/api/health");
-  if (!health.data.admin) return;
-  const admin = "admin@example.com";
-  const first = await call("POST", "/api/auth/first-access", {
-    body: { email: admin, password: "temporary-pass-1" }
-  });
-  assert.equal(first.status, 200);
-  const adminKey = b64(32);
-  const reg = await call("POST", "/api/auth/register", {
-    body: { username: admin, salt: b64(16), authKey: adminKey, keyBundle: "kb", setupToken: first.data.setupToken }
-  });
-  const adminToken = reg.data.token;
-  const user = "dash" + randomBytes(4).toString("hex") + "@example.com";
-  const userKey = b64(32);
-  const u = await call("POST", "/api/auth/register", {
-    body: { username: user, salt: b64(16), authKey: userKey, keyBundle: "kb" }
-  });
-  assert.equal(u.status, 201);
-
-  const stats = await call("GET", "/api/admin/stats", { token: adminToken });
-  assert.equal(stats.status, 200);
-  assert.ok(stats.data.accounts >= 2);
-  assert.equal(stats.data.registrationOpen, true);
-  const list = await call("GET", "/api/admin/users", { token: adminToken });
-  const row = list.data.users.find((x) => x.email === user);
-  assert.ok(row.lastSeen > 0);
-  assert.equal(row.suspended, false);
-
-  // Suspend: the user's session ends and they can't sign in.
-  const sus = await call("POST", "/api/admin/users/suspend", { token: adminToken, body: { email: user, suspended: true } });
-  assert.equal(sus.status, 200);
-  assert.equal((await call("GET", "/api/account", { token: u.data.token })).status, 401);
-  const blocked = await call("POST", "/api/auth/login", { body: { username: user, authKey: userKey } });
-  assert.equal(blocked.status, 403);
-  assert.equal(blocked.data.error, "account_suspended");
-  await call("POST", "/api/admin/users/suspend", { token: adminToken, body: { email: user, suspended: false } });
-  const back = await call("POST", "/api/auth/login", { body: { username: user, authKey: userKey } });
-  assert.equal(back.status, 200);
-
-  // Sign out everywhere.
-  await call("POST", "/api/admin/users/signout", { token: adminToken, body: { email: user } });
-  assert.equal((await call("GET", "/api/account", { token: back.data.token })).status, 401);
-
-  // Close sign-ups, then open them again.
-  await call("PUT", "/api/admin/registration", { token: adminToken, body: { open: false } });
-  const closed = await call("POST", "/api/auth/register", {
-    body: { username: "late" + randomBytes(3).toString("hex") + "@example.com", salt: b64(16), authKey: b64(32), keyBundle: "kb" }
-  });
-  assert.equal(closed.status, 403);
-  await call("PUT", "/api/admin/registration", { token: adminToken, body: { open: true } });
-
-  // Non-admins can't use any of it.
-  const other = await call("POST", "/api/auth/login", { body: { username: user, authKey: userKey } });
-  assert.equal((await call("GET", "/api/admin/stats", { token: other.data.token })).status, 403);
-
-  await call("DELETE", `/api/admin/users?email=${encodeURIComponent(user)}`, { token: adminToken });
-  await call("DELETE", "/api/account", { token: adminToken, body: { authKey: adminKey } });
 });

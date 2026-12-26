@@ -84,10 +84,8 @@ The tables are created automatically on first use.
 3. Open the Pages project → **Settings → Bindings** and add:
    * D1 database, variable name `DB`, the database from step 1
    * R2 bucket, variable name `FILES`, the bucket from step 2
-4. Open **Settings → Runtime → Compatibility flags** and add
-   `nodejs_compat` (Better Auth needs it).
-5. Redeploy (or push to the production branch).
-6. Check `https://<your-site>/api/health`: it should show `"sync": true`.
+4. Redeploy (or push to the production branch).
+5. Check `https://<your-site>/api/health`: it should show `"sync": true`.
 
 Without the `DB` binding the app still works in local-only mode, and
 `/api/*` answers `503 sync_not_configured`.
@@ -103,30 +101,18 @@ variables sign-up works without a code. `/api/health` shows `verifyEmail`.
 
 ## Optional: an admin account
 
-`ADMIN_EMAIL` names the admin (comma-separated for several). The app shows
-the admin an **Admin dashboard** (button in the top bar): totals
-(`GET /api/admin/stats`), the accounts with creation date, last use, signed-in
-devices, journals, items and space (`GET /api/admin/users`), and actions:
-suspend or reactivate (`POST /api/admin/users/suspend`, blocks sign-in and
-sync and signs out everywhere), sign out everywhere
-(`POST /api/admin/users/signout`), delete (`DELETE /api/admin/users?email=`),
-and open or close new sign-ups (`PUT /api/admin/registration`;
-`REGISTRATION_OPEN=false` on Cloudflare still wins). The admin cannot read any
-journal.
+`ADMIN_EMAIL` names the admin (comma-separated for several). The admin can
+list accounts (e-mail, creation date, journals, space used) with
+`GET /api/admin/users` and delete one with `DELETE /api/admin/users?email=`.
+The admin cannot read any journal.
 
 The admin account is created by its owner on first access: set the secret
 `ADMIN_TEMP_PASSWORD`, then on the app's start screen sign in with the admin
 e-mail and that password. `POST /api/auth/first-access` checks it and returns
 a 30-minute setup token; the app asks for a new password at once and creates
 the account with it (keys made on the device, recovery key shown). The
-temporary password is never the account's password; remove the secret
-after use. The admin's control panel is the page `/hq` (for example
-https://io.digireale.com/hq), separate from the journal app. If the admin
-forgets their password (and the recovery key), set
-the secret again: signing in with it starts the admin account again, empty,
-with a new password (`POST /api/auth/reset` with the setup token). The admin's
-online journals are erased, because they can't be read without the old
-password.
+temporary password is never the account's password and stops working once
+the account exists; remove the secret afterwards.
 
 ## Optional: e-mail alert on every sign-in
 
@@ -156,30 +142,6 @@ Privacy trade-off: with alerts on, every unlock makes the app call the
 site's own server once, so the server (and Resend) learn the IP and time of
 each unlock. Nothing is sent when alerts are off, or when the device is
 offline, and the unlock never waits for it.
-
-## Accounts on Better Auth (moving over)
-
-Accounts are moving to [Better Auth](https://better-auth.com), an MIT
-library, in four steps (see `src/better-auth.ts`):
-
-1. **Now:** Better Auth runs at `/api/auth/*` beside the older endpoints,
-   with its own tables in the same D1 database (`user`, `session`,
-   `account`, `verification`, `twoFactor`, `rateLimit`). Every existing
-   account with an e-mail address is copied there as it is, so it can sign
-   in at `/api/auth/sign-in/email` and use the session cookie (httpOnly,
-   SameSite=Strict) on all the sync endpoints. The older tables are still
-   the source of truth, so only sign-in, sign-out, sessions, two-step
-   sign-in (TOTP) and the admin's read-only views are open. The admin role
-   comes from `ADMIN_EMAIL`. Telemetry is off.
-2. The app signs in, signs up and resets passwords through Better Auth
-   (e-mail links via Resend and `MAIL_FROM`).
-3. The `/hq` panel uses Better Auth's admin tools; the temporary admin
-   password goes away.
-4. The older sign-in code is removed.
-
-The password Better Auth stores is the Argon2-derived auth key, never the
-real password, so the end-to-end encryption does not change. Optional:
-`SIGNIN_PER_15MIN` (default 10) limits sign-in attempts per IP.
 
 ## Develop and test
 

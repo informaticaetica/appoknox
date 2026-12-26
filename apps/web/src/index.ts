@@ -26,7 +26,11 @@ import { register as registerStreamSaver } from "./utils/stream-saver/mitm";
 import { ThemeDark, ThemeLight, themeToCSS } from "@notesnook/theme";
 import Config from "./utils/config";
 import { initLocale } from "./common/locale";
-import { runPendingDeviceReset } from "./common/device-reset";
+import { startReleaseMonitor } from "./utils/release-monitor";
+import { setupMobileViewport } from "./utils/mobile-viewport";
+
+if (!IS_DESKTOP_APP) setupMobileViewport();
+if (IS_HQ_RELEASE && import.meta.env.PROD) startReleaseMonitor();
 
 const colorScheme = JSON.parse(
   window.localStorage.getItem("colorScheme") || '"light"'
@@ -44,18 +48,16 @@ if (theme) {
   if (stylesheet) stylesheet.innerHTML = css;
 } else stylesheet?.remove();
 
-runPendingDeviceReset()
-  .catch((e) => console.error("device reset failed", e))
-  .then(() => initLocale())
-  .then(() => {
-    performance.mark("import:root");
-    import("./root").then(({ startApp }) => {
-      performance.mark("start:app");
-      startApp();
-    });
+initLocale().then(() => {
+  performance.mark("import:root");
+  import("./root").then(({ startApp }) => {
+    performance.mark("start:app");
+    startApp();
   });
+});
 
-if (!IS_DESKTOP_APP) {
+// A WordPress installation must never register a worker for the site's root.
+if (!IS_DESKTOP_APP && !IS_WORDPRESS_RELEASE) {
   //   logger.info("Initializing service worker...");
 
   // If you want your app to work offline and load faster, you can change

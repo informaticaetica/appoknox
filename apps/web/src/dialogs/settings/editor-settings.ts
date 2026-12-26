@@ -159,9 +159,9 @@ export const EditorSettings: SettingsGroup[] = [
       },
       {
         key: "journal-timestamps",
-        title: "Journal mode",
+        title: "Data e ora",
         description:
-          "When you press Enter, end the line you just wrote with the date and time, like [19 Dec 2026, 08:46].",
+          "Aggiunge data e ora alla fine della riga quando vai a capo, per esempio [19 dic 2026, 08:46].",
         onStateChange: (listener) =>
           useSettingStore.subscribe((c) => c.journalTimestamps, listener),
         components: [

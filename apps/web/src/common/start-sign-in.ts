@@ -25,14 +25,52 @@ import {
   useStore as useOnlineSyncStore
 } from "../stores/online-sync-store";
 import { showOnlineSyncDialog } from "../dialogs/online-sync-dialog";
+import { discardOnlineAccess } from "./online-access";
+import { showToast } from "../utils/toast";
 import { takeStartSignIn } from "./start-sign-in-state";
+import {
+  createJournal,
+  listJournals,
+  switchJournal,
+  updateJournal
+} from "./journals";
 export { hasStartSignIn } from "./start-sign-in-state";
 
-/** Runs once the app has opened: signs in, or creates the account. */
+/** Runs once the app has opened: signs in, or creates the admin account. */
 export async function runStartSignIn() {
   const job = takeStartSignIn();
   if (!job) return;
   const store = useOnlineSyncStore.getState();
+  if (job.kind === "authenticated") {
+    try {
+      const previous = await db.appoSync.getState();
+      if (
+        previous?.username === job.session.username &&
+        previous.dataKey !== job.session.dataKey
+      ) {
+        // A reset creates a new vault. Keep old device copies separate so
+        // their contents cannot be uploaded into the new online vault.
+        const journals = await listJournals();
+        for (const journal of journals) {
+          if (journal.online?.username === job.session.username)
+            await updateJournal(journal.id, { online: undefined, localExplicit: true });
+        }
+        const id = await createJournal(DEFAULT_JOURNAL_NAME, job.session, false, undefined, true);
+        await switchJournal(id);
+        return;
+      }
+      await db.appoSync.acceptAuthenticatedSession(job.session);
+      await store.onSignedIn("login");
+    } catch (error) {
+      await discardOnlineAccess(job.session.token);
+      showToast(
+        "error",
+        error instanceof Error ? error.message : String(error)
+      );
+      await useKeyStore.getState().relock("switch");
+    }
+    return;
+  }
   let password = job.password;
   let result: "signup" | "login" | "recover" | false = false;
 
@@ -40,20 +78,9 @@ export async function runStartSignIn() {
     result = await showOnlineSyncDialog("signup", {
       firstAccess: job
     });
-  } else if (job.kind === "signup") {
-    result = await showOnlineSyncDialog("signup", {
-      autoSignup: job,
-      email: job.email,
-      onPassword: (p) => (password = p)
-    });
-  } else if (job.kind === "reset") {
-    result = await showOnlineSyncDialog("reset", {
-      autoReset: job,
-      onPassword: (p) => (password = p)
-    });
   } else {
     try {
-      await db.appoSync.login(job.email, job.password);
+      await db.appoSync.login(job.email, job.password, false);
       result = "login";
     } catch (e) {
       result = await showOnlineSyncDialog("login", {

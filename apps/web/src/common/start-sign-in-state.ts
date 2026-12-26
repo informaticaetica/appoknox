@@ -23,23 +23,28 @@ device, so there is one password to remember. It is kept in memory only
 until the app has opened and signed in (see start-sign-in.ts).
 */
 
+import type { AppoSyncState } from "@notesnook/core";
+
 export type StartSignIn =
+  | { kind: "authenticated"; session: AppoSyncState }
   | { kind: "login"; email: string; password: string }
   /** The admin's first access: the account is made with a new password. */
-  | {
-      kind: "first";
-      email: string;
-      password: string;
-      setupToken: string;
-      /** The admin account exists (forgotten password): start it again. */
-      exists?: boolean;
-    }
-  /** New account (code by email when the site verifies addresses). */
-  | { kind: "signup"; email: string; password: string; code?: string }
-  /** Forgotten password: the account starts again, empty (code by email). */
-  | { kind: "reset"; email: string; password: string; code: string };
+  | { kind: "first"; email: string; password: string; setupToken: string };
 
 let pending: StartSignIn | undefined;
+let localAccessRequested = false;
+
+export function requestLocalAccess() {
+  localAccessRequested = true;
+}
+export function isLocalAccessRequested() {
+  return localAccessRequested;
+}
+export function authenticatedUsername() {
+  return pending?.kind === "authenticated"
+    ? pending.session.username
+    : undefined;
+}
 
 /** Hands the job over (once). */
 export function takeStartSignIn() {
@@ -49,6 +54,7 @@ export function takeStartSignIn() {
 }
 
 export function setStartSignIn(value: StartSignIn) {
+  localAccessRequested = false;
   pending = value;
 }
 
@@ -56,12 +62,9 @@ export function hasStartSignIn() {
   return !!pending;
 }
 
-export type FirstAccess = { setupToken: string; exists: boolean };
-
 /**
- * Asks the server whether this is the admin with the temporary password:
- * first access, or (when the account exists) a forgotten password. Returns
- * the setup token, or undefined.
+ * Asks the server whether this is the admin's first access with the
+ * temporary password. Returns the setup token, or undefined.
  */
 export async function checkFirstAccess(email: string, password: string) {
   try {
@@ -71,39 +74,9 @@ export async function checkFirstAccess(email: string, password: string) {
       body: JSON.stringify({ email: email.trim().toLowerCase(), password })
     });
     if (!res.ok) return;
-    const data = (await res.json()) as {
-      setupToken?: string;
-      exists?: boolean;
-    };
-    if (!data.setupToken) return;
-    return {
-      setupToken: data.setupToken,
-      exists: !!data.exists
-    } as FirstAccess;
+    const data = (await res.json()) as { setupToken?: string };
+    return data.setupToken;
   } catch {
     return;
   }
-}
-
-/**
- * Sends a verification code to `email`. Returns false when the server
- * doesn't send codes (then a forgotten password can't be reset by email).
- */
-export async function sendStartCode(email: string) {
-  let res: Response;
-  try {
-    res = await fetch("/api/auth/email-code", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim().toLowerCase() })
-    });
-  } catch {
-    throw new Error("Could not reach the server. Check your connection.");
-  }
-  const data = (await res.json().catch(() => ({}))) as {
-    required?: boolean;
-    message?: string;
-  };
-  if (!res.ok) throw new Error(data.message || `Server error (${res.status})`);
-  return !!data.required;
 }

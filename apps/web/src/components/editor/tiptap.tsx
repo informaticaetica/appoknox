@@ -41,13 +41,14 @@ import {
   LinkAttributes,
   type Selection
 } from "@notesnook/editor";
-import { Box, Flex } from "@theme-ui/components";
+import { Box, Button, Flex } from "@theme-ui/components";
 import {
   PropsWithChildren,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef
+  useRef,
+  useState
 } from "react";
 import { IEditor, MAX_AUTO_SAVEABLE_WORDS } from "./types";
 import { useEditorConfig, useToolbarConfig, useEditorManager } from "./manager";
@@ -73,6 +74,9 @@ import { strings } from "@notesnook/intl";
 import { handleInternalLink } from "../../common";
 import { db } from "../../common/db";
 import { showToast } from "../../utils/toast";
+import { insertAppoTemplate } from "./appo-template";
+import { NoteShareDialog, type NoteShareSnapshot } from "./note-share-dialog";
+import { useStore as useAppStore } from "../../stores/app-store";
 
 export type OnChangeHandler = (
   content: () => string,
@@ -80,6 +84,7 @@ export type OnChangeHandler = (
 ) => void;
 type TipTapProps = {
   id: string;
+  shareTitle?: string;
   editorContainer: () => HTMLElement | undefined;
   onLoad?: (editor?: IEditor) => void;
   onChange?: OnChangeHandler;
@@ -166,8 +171,10 @@ function updateNoteStatistics(id: string, content: () => Fragment) {
 const deferredUpdateNoteStatistics = debounce(updateNoteStatistics, 1000);
 
 function TipTap(props: TipTapProps) {
+  const isFocusMode = useAppStore((store) => store.isFocusMode);
   const {
     id,
+    shareTitle,
     onSelectionChange,
     onLoad,
     onChange,
@@ -183,6 +190,7 @@ function TipTap(props: TipTapProps) {
     content,
     editorContainer,
     readonly,
+    isMobile,
     nonce,
     downloadOptions,
     fontSize,
@@ -197,6 +205,8 @@ function TipTap(props: TipTapProps) {
   } = props;
 
   const autoSave = useRef(true);
+  const [shareNote, setShareNote] = useState<NoteShareSnapshot>();
+  const initialJournalTimestamps = useRef(journalTimestamps);
   const { toolbarConfig } = useToolbarConfig();
   const features = useAreFeaturesAvailable([
     "callout",
@@ -271,7 +281,7 @@ function TipTap(props: TipTapProps) {
       },
       enableInputRules: markdownShortcuts,
       enableFontLigatures: fontLigatures,
-      journalTimestamps,
+      journalTimestamps: initialJournalTimestamps.current,
       downloadOptions,
       doubleSpacedLines,
       dateFormat,
@@ -280,10 +290,12 @@ function TipTap(props: TipTapProps) {
       element: editorContainer(),
       editable: !readonly,
       content: content?.(),
-      autofocus: "start",
+      // Su iPhone il focus automatico apre la tastiera e sposta il viewport
+      // prima che il pannello della nota sia arrivato nella sua posizione.
+      autofocus: isMobile ? false : "start",
       onFocus,
       onCreate: async ({ editor }) => {
-        if (oldNonce.current !== nonce)
+        if (!isMobile && oldNonce.current !== nonce)
           editor.commands.focus("start", { scrollIntoView: true });
         oldNonce.current = nonce;
 
@@ -495,13 +507,13 @@ function TipTap(props: TipTapProps) {
   }, [
     content,
     readonly,
+    isMobile,
     doubleSpacedLines,
     dateFormat,
     timeFormat,
     dayFormat,
     markdownShortcuts,
-    fontLigatures,
-    journalTimestamps
+    fontLigatures
   ]);
 
   const editor = useTiptap(
@@ -509,6 +521,13 @@ function TipTap(props: TipTapProps) {
     // IMPORTANT: only put stuff here that the editor depends on.
     [tiptapOptions]
   );
+
+  useEffect(() => {
+    const timestamp = editor.extensionManager.extensions.find(
+      (extension) => extension.name === "journalTimestamp"
+    );
+    if (timestamp) timestamp.storage.enabled = journalTimestamps;
+  }, [editor, journalTimestamps]);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -549,7 +568,7 @@ function TipTap(props: TipTapProps) {
 
   return (
     <>
-      <ScopedThemeProvider
+      {!isFocusMode && <ScopedThemeProvider
         scope="editorToolbar"
         sx={{
           width: "100%",
@@ -559,6 +578,42 @@ function TipTap(props: TipTapProps) {
           zIndex: 2
         }}
       >
+        <Flex sx={{ alignItems: "center", gap: "6px", px: 2, py: "4px", flexWrap: "wrap" }}>
+          <Button
+            variant="secondary"
+            aria-pressed={journalTimestamps}
+            title="Aggiungi data e ora alla fine della riga quando vai a capo"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => useSettingsStore.getState().toggleJournalTimestamps()}
+            sx={{ px: 2, py: "4px", fontSize: "12px", border: "1px solid var(--border)" }}
+          >
+            Data e ora {journalTimestamps ? "· ON" : "· OFF"}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={readonly}
+            title="Inserisci Aspirazione, Problema, Progetto, Opportunità"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => insertAppoTemplate(editor)}
+            sx={{ px: 2, py: "4px", fontSize: "12px", border: "1px solid var(--border)" }}
+          >
+            APPO
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={!shareTitle}
+            title="Condividi il contenuto della nota"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setShareNote({
+              title: shareTitle || "Nota",
+              text: editor.getText({ blockSeparator: "\n" }),
+              html: editor.getHTML()
+            })}
+            sx={{ px: 2, py: "4px", fontSize: "12px", border: "1px solid var(--border)" }}
+          >
+            Condividi nota
+          </Button>
+        </Flex>
         <ScrollContainer
           className="toolbarScroll"
           suppressScrollY
@@ -589,7 +644,8 @@ function TipTap(props: TipTapProps) {
             defaultFontSize={fontSize}
           />
         </ScrollContainer>
-      </ScopedThemeProvider>
+      </ScopedThemeProvider>}
+      {shareNote && <NoteShareDialog note={shareNote} onClose={() => setShareNote(undefined)} />}
     </>
   );
 }
@@ -718,7 +774,7 @@ function TiptapWrapper(
       }}
     >
       <TipTap
-        key={`tiptap-${props.id}-${doubleSpacedLines}-${dateFormat}-${timeFormat}-${dayFormat}-${markdownShortcuts}-${fontLigatures}-${journalTimestamps}`}
+        key={`tiptap-${props.id}-${doubleSpacedLines}-${dateFormat}-${timeFormat}-${dayFormat}-${markdownShortcuts}-${fontLigatures}`}
         {...props}
         isMobile={isMobile}
         isTablet={isTablet}
@@ -779,9 +835,19 @@ export default TiptapWrapper;
 
 function toIEditor(editor: Editor): IEditor {
   return {
+    setSelection: (position) => {
+      const max = Math.max(1, editor.state.doc.content.size - 1);
+      const from = Math.max(1, Math.min(position.from, max));
+      const to = Math.max(from, Math.min(position.to, max));
+      editor.commands.setTextSelection({ from, to });
+    },
     focus: ({ position, scrollIntoView } = {}) => {
       if (typeof position === "object")
-        editor.chain().focus().setTextSelection(position).run();
+        editor
+          .chain()
+          .focus(undefined, { scrollIntoView })
+          .setTextSelection(position)
+          .run();
       else
         editor.commands.focus(position, {
           scrollIntoView

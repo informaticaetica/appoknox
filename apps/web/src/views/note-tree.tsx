@@ -22,7 +22,6 @@ import { MenuItem } from "@notesnook/ui";
 import { Box, Button, Flex, Input, Text } from "@theme-ui/components";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "../common/db";
-import { debounce } from "@notesnook/common";
 import {
   TreeEntry,
   createAppoProject,
@@ -32,21 +31,19 @@ import {
   createNoteIn,
   getParent,
   getTreeChildren,
+  getTreePath,
   openFolderCover,
   moveInTree,
   refreshStores,
   trashNoteBranch
 } from "../common/note-tree";
+import useMobile from "../hooks/use-mobile";
 import { treeStrings } from "../common/tree-strings";
+import { FileManager } from "./file-manager";
 import {
-  PasswordNeededError,
-  countNodes,
-  exportTreeAsOpml,
-  importNodes,
-  readAppotreeFile
-} from "../common/appotree-io";
-import { showFilePicker, readFile } from "../utils/file-picker";
-import { useStore as useOnlineSyncStore } from "../stores/online-sync-store";
+  isSharedReadOnly,
+  useStore as useOnlineSyncStore
+} from "../stores/online-sync-store";
 import { openTodayEntry } from "../common/journal";
 import {
   TreeNode,
@@ -61,6 +58,7 @@ import {
   DragHandle,
   Folder,
   FolderPlus,
+  MoreVertical,
   Note,
   NotePlus
 } from "../components/icons";
@@ -74,7 +72,10 @@ import { PromptDialog } from "../dialogs/prompt";
 import { showToast } from "../utils/toast";
 
 const DRAG_TYPE = "application/x-appo-tree";
-const ROW_HEIGHT = 30;
+const ROW_HEIGHT = window.matchMedia("(pointer:coarse), (max-width: 700px)")
+  .matches
+  ? 48
+  : 32;
 
 type DragPayload = { type: TreeItemType; id: string };
 
@@ -83,6 +84,7 @@ export function NoteTree(props: {
   onNoteOpened?: () => void;
 }) {
   const s = treeStrings();
+  const isMobile = useMobile();
   const onNoteOpened = useRef(props.onNoteOpened);
   onNoteOpened.current = props.onNoteOpened;
   const opened = useCallback(() => onNoteOpened.current?.(), []);
@@ -92,6 +94,9 @@ export function NoteTree(props: {
   const [isEmpty, setIsEmpty] = useState(false);
   const notes = useNoteStore((store) => store.notes);
   const notebooks = useNotebookStore((store) => store.notebooks);
+  const journalId = useOnlineSyncStore((s) => s.journalId);
+  const readOnly = useOnlineSyncStore(isSharedReadOnly);
+  const activeNodeId = useEditorStore((s) => s.getActiveNote()?.id);
 
   const refresh = useCallback(
     (expandIds?: string[]) => treeRef.current?.refresh(expandIds),
@@ -106,17 +111,45 @@ export function NoteTree(props: {
   useEffect(() => {
     useNotebookStore.getState().refresh();
   }, []);
+  useEffect(() => {
+    if (!journalId || !activeNodeId || results) return;
+    let cancelled = false;
+    getTreePath("note", activeNodeId)
+      .then((path) => {
+        if (!cancelled) refresh(path.map((node) => node.id));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [journalId, activeNodeId, results, refresh]);
 
-  const runSearch = useRef(
-    debounce(async (text: string) => {
-      if (!text) return setResults(undefined);
-      setResults(await db.lookup.notes(text).items(100));
-    }, 250)
-  ).current;
+  useEffect(() => {
+    const text = query.trim();
+    if (!text) { setResults(undefined); return; }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      db.lookup.notes(text).items(100).then((items) => {
+        if (!cancelled) setResults(items);
+      }).catch(() => {
+        if (!cancelled) setResults([]);
+      });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query]);
 
-  async function addNote(parent: TreeParent) {
-    const title = await PromptDialog.show({ title: s.noteTitle });
-    if (title === undefined) return;
+  const locationDescription = (parentName?: string) =>
+    parentName ? `${s.inside} «${parentName}»` : s.rootLocation;
+
+  async function addNote(parent: TreeParent, parentName?: string) {
+    if (isSharedReadOnly(useOnlineSyncStore.getState())) return;
+    const title = await PromptDialog.show({
+      title: s.noteTitle,
+      description: locationDescription(parentName),
+      compact: true,
+      submitText: s.create
+    });
+    if (typeof title !== "string") return;
     try {
       const id = await createNoteIn(parent, title.trim() || s.untitled);
       await useEditorStore.getState().openSession(id);
@@ -128,11 +161,14 @@ export function NoteTree(props: {
   }
 
   async function addAppo(parent: TreeParent) {
+    if (isSharedReadOnly(useOnlineSyncStore.getState())) return;
     const name = await PromptDialog.show({
       title: s.appoTitle,
-      description: s.appoDescription
+      description: s.appoDescription,
+      compact: true,
+      submitText: s.create
     });
-    if (!name?.trim()) return;
+    if (!name || !name.trim()) return;
     try {
       const id = await createAppoProject(
         parent,
@@ -147,53 +183,16 @@ export function NoteTree(props: {
     }
   }
 
-  async function importFromAppotree() {
-    const [file] = await showFilePicker({
-      acceptedFileTypes: ".json,.opml,.xml,application/json,text/xml"
+  const [files, setFiles] = useState(false);
+  async function addFolder(parent: TreeParent, parentName?: string) {
+    if (isSharedReadOnly(useOnlineSyncStore.getState())) return;
+    const title = await PromptDialog.show({
+      title: s.folderTitle,
+      description: locationDescription(parentName),
+      compact: true,
+      submitText: s.create
     });
-    if (!file) return;
-    try {
-      const nodes = await readAppotreeFile(
-        file.name,
-        await readFile(file),
-        () => PromptDialog.show({ title: s.importPassword, password: true })
-      );
-      const date = new Date().toLocaleDateString();
-      const folderId = await importNodes(
-        nodes,
-        `${s.importedFolder} · ${date}`
-      );
-      refresh([folderId]);
-      showToast("success", `${countNodes(nodes)} ${s.imported}`);
-    } catch (e) {
-      if (e instanceof PasswordNeededError) return;
-      showToast("error", `${s.importFailed}: ${(e as Error).message}`);
-    }
-  }
-
-  function openMoreMenu() {
-    Menu.openMenu([
-      {
-        type: "button",
-        key: "tree-import-appotree",
-        title: s.importAppotree,
-        onClick: () => importFromAppotree()
-      },
-      {
-        type: "button",
-        key: "tree-export-opml",
-        title: s.exportOpml,
-        onClick: () =>
-          exportTreeAsOpml(
-            useOnlineSyncStore.getState().journalName || "Appojournal"
-          ).catch((e) => showToast("error", (e as Error).message))
-      }
-    ]);
-  }
-
-  async function addFolder(parent: TreeParent) {
-    const title = await PromptDialog.show({ title: s.folderTitle });
-    if (!title?.trim()) return;
+    if (!title || !title.trim()) return;
     try {
       await createFolderIn(parent, title.trim());
       refresh(parent.type === "root" ? [] : [parent.id]);
@@ -203,11 +202,16 @@ export function NoteTree(props: {
   }
 
   async function move(item: DragPayload, target: TreeParent) {
+    if (isSharedReadOnly(useOnlineSyncStore.getState())) return;
     if (item.type === "notebook" && target.type === "note") {
       showToast("error", s.cantMove);
       return;
     }
-    const moved = await moveInTree(item, target);
+    const moved = await moveInTree(item, target).catch((error: Error) => {
+      showToast("error", error.message);
+      return undefined;
+    });
+    if (moved === undefined) return;
     if (!moved) showToast("error", s.cantMoveInside);
     // Show the moved item in its new place.
     refresh(target.type === "root" ? [] : [target.id]);
@@ -219,7 +223,41 @@ export function NoteTree(props: {
       sx={{ flex: 1, flexDirection: "column", minHeight: 0 }}
       data-test-id="note-tree"
     >
-      <Flex sx={{ gap: 1, px: 1, pb: 1, flexWrap: "wrap" }}>
+      {files && (
+        <FileManager
+          title={useOnlineSyncStore.getState().journalName || "Diario"}
+          close={() => {
+            setFiles(false);
+            refresh();
+          }}
+          open={(id) => {
+            setFiles(false);
+            openNote(id);
+            opened();
+          }}
+        />
+      )}
+      <Button
+        variant="secondary"
+        sx={{ mx: 1, mb: 1, minHeight: 44 }}
+        onClick={() => setFiles(true)}
+      >
+        Quaderni e backup
+      </Button>
+      {!readOnly && <Flex
+        sx={{
+          display: isMobile ? "grid" : "flex",
+          gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : undefined,
+          gap: 1,
+          px: 1,
+          pb: 1,
+          flexWrap: "wrap",
+          "& button": {
+            minHeight: isMobile ? "44px" : ROW_HEIGHT - 4,
+            minWidth: 0
+          }
+        }}
+      >
         <Button
           variant="accent"
           data-test-id="tree-today"
@@ -266,33 +304,30 @@ export function NoteTree(props: {
         >
           + {s.appo}
         </Button>
-        <Button
-          variant="secondary"
-          data-test-id="tree-more"
-          title={s.more}
-          sx={{ py: 1, px: 2 }}
-          onClick={openMoreMenu}
-        >
-          •••
-        </Button>
-      </Flex>
+      </Flex>}
+      {readOnly && <Text variant="subBody" sx={{ px: 2, pb: 1 }}>Quaderno condiviso in sola lettura</Text>}
+      <Flex sx={{ alignItems: "center", gap: 1, mx: 1, mb: 1 }}>
       <Input
         variant="clean"
+        type="search"
+        aria-label={s.search}
         data-test-id="tree-search"
         placeholder={s.search}
         value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          runSearch(e.target.value.trim());
-        }}
+        onChange={(e) => setQuery(e.target.value)}
         sx={{
-          mx: 1,
-          mb: 1,
+          flex: 1,
+          minWidth: 0,
+          minHeight: isMobile ? "44px" : undefined,
+          fontSize: isMobile ? "16px" : undefined,
           width: "auto",
           border: "1px solid var(--border)",
           borderRadius: "default"
         }}
       />
+      {query && <Button variant="secondary" aria-label="Cancella ricerca" onClick={() => setQuery("")}
+        sx={{ minWidth: "44px", minHeight: "44px" }}>×</Button>}
+      </Flex>
       {results ? (
         <Box sx={{ overflowY: "auto", flex: 1, px: 1 }}>
           {results.length === 0 ? (
@@ -314,9 +349,11 @@ export function NoteTree(props: {
             flexDirection: "column"
           }}
           onDragOver={(e) => {
+            if (readOnly) return;
             if (e.dataTransfer.types.includes(DRAG_TYPE)) e.preventDefault();
           }}
           onDrop={(e) => {
+            if (readOnly) return;
             // Dropped on empty space below the rows: top level.
             const data = readDrag(e.dataTransfer);
             if (!data) return;
@@ -338,11 +375,12 @@ export function NoteTree(props: {
             }}
           >
             <VirtualizedTree<TreeEntry>
+              key={journalId || "loading"}
               testId="note-tree-list"
               rootId="appo-tree-root"
               itemHeight={ROW_HEIGHT}
               treeRef={treeRef}
-              saveKey="appo-tree"
+              saveKey={journalId ? "appo-tree-" + journalId : undefined}
               getChildNodes={async (parent) => {
                 const entries = await getTreeChildren(
                   parent.depth === -1
@@ -387,7 +425,9 @@ export function NoteTree(props: {
           color: "paragraph-secondary"
         }}
       >
-        {s.hint}
+        {isMobile
+          ? "Tocca la freccia per espandere. Apri una nota toccando il titolo. Usa il menu della riga per spostarla."
+          : s.hint}
       </Text>
     </Flex>
   );
@@ -459,8 +499,8 @@ type TreeRowProps = {
   expand: () => void;
   collapse: () => void;
   onMove: (item: DragPayload, target: TreeParent) => Promise<void>;
-  onAddNote: (parent: TreeParent) => Promise<void>;
-  onAddFolder: (parent: TreeParent) => Promise<void>;
+  onAddNote: (parent: TreeParent, parentName?: string) => Promise<void>;
+  onAddFolder: (parent: TreeParent, parentName?: string) => Promise<void>;
   onAddAppo: (parent: TreeParent) => Promise<void>;
   onOpened: () => void;
   refresh: () => void;
@@ -468,6 +508,8 @@ type TreeRowProps = {
 
 function TreeRow(props: TreeRowProps) {
   const { node, expanded, expand, collapse, onMove, refresh } = props;
+  const isMobile = useMobile();
+  const readOnly = useOnlineSyncStore(isSharedReadOnly);
   const s = treeStrings();
   const entry = node.data;
   const isNote = entry.type === "note";
@@ -486,7 +528,13 @@ function TreeRow(props: TreeRowProps) {
     } else {
       // A folder has its own text too, like every Appotree node.
       if (!expanded) expand();
-      openFolderCover(entry.item)
+      const cover = readOnly
+        ? db.notes.note(entry.coverId).then((note) => {
+            if (!note) throw new Error("La copertina non è ancora disponibile.");
+            return entry.coverId;
+          })
+        : openFolderCover(entry.item);
+      cover
         .then((id) => openNote(id))
         .catch((e) => showToast("error", (e as Error).message));
     }
@@ -543,7 +591,7 @@ function TreeRow(props: TreeRowProps) {
             key: "tree-add-subnote",
             title: s.newSubNote,
             icon: NotePlus.path,
-            onClick: () => props.onAddNote(asParent)
+            onClick: () => props.onAddNote(asParent, entry.item.title)
           },
           {
             type: "button",
@@ -552,9 +600,11 @@ function TreeRow(props: TreeRowProps) {
             onClick: async () => {
               const title = await PromptDialog.show({
                 title: s.renameTitle,
-                defaultValue: entry.item.title
+                defaultValue: entry.item.title,
+                compact: true,
+                submitText: s.save
               });
-              if (!title?.trim() || title === entry.item.title) return;
+              if (!title || !title.trim() || title === entry.item.title) return;
               await db.notes.add({ id: entry.item.id, title: title.trim() });
               await refreshStores();
             }
@@ -587,7 +637,7 @@ function TreeRow(props: TreeRowProps) {
             key: "tree-add-note-in",
             title: s.newSubNote,
             icon: NotePlus.path,
-            onClick: () => props.onAddNote(asParent)
+            onClick: () => props.onAddNote(asParent, entry.item.title)
           },
           {
             type: "button",
@@ -600,7 +650,7 @@ function TreeRow(props: TreeRowProps) {
             key: "tree-add-folder-in",
             title: s.newSubFolder,
             icon: FolderPlus.path,
-            onClick: () => props.onAddFolder(asParent)
+            onClick: () => props.onAddFolder(asParent, entry.item.title)
           },
           {
             type: "button",
@@ -617,7 +667,9 @@ function TreeRow(props: TreeRowProps) {
             refresh,
             isRoot: node.depth === 0
           });
-    Menu.openMenu([...own.slice(0, -1), ...levels, ...own.slice(-1), ...rest]);
+    Menu.openMenu([...own.slice(0, -1), ...levels, ...own.slice(-1), ...rest], {
+      title: isMobile ? entry.item.title : undefined
+    });
   }
 
   return (
@@ -629,6 +681,7 @@ function TreeRow(props: TreeRowProps) {
       id={`id_${entry.item.id}`}
       tabIndex={-1}
       onDragOver={(e) => {
+        if (readOnly) return;
         if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -636,6 +689,7 @@ function TreeRow(props: TreeRowProps) {
       }}
       onDragLeave={() => setDropTarget(false)}
       onDrop={(e) => {
+        if (readOnly) return;
         setDropTarget(false);
         const data = readDrag(e.dataTransfer);
         if (!data) return;
@@ -648,10 +702,11 @@ function TreeRow(props: TreeRowProps) {
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (readOnly) return;
         openMenu();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Tab") {
+        if (!readOnly && e.key === "Tab") {
           e.preventDefault();
           e.stopPropagation();
           e.shiftKey ? outdent() : indent();
@@ -669,7 +724,7 @@ function TreeRow(props: TreeRowProps) {
         height: ROW_HEIGHT - 2,
         mb: "2px",
         pr: 1,
-        pl: `${6 + node.depth * 16}px`,
+        pl: `${6 + Math.min(node.depth, 10) * (isMobile ? 8 : 12)}px`,
         mx: 1,
         borderRadius: "default",
         cursor: "pointer",
@@ -682,7 +737,14 @@ function TreeRow(props: TreeRowProps) {
       }}
     >
       <Box
-        sx={{ width: 16, flexShrink: 0, display: "flex" }}
+        sx={{
+          width: isMobile ? (entry.hasChildren ? 44 : 24) : ROW_HEIGHT - 6,
+          height: "100%",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0,
+          display: "flex"
+        }}
         onClick={(e) => {
           if (!entry.hasChildren) return;
           e.stopPropagation();
@@ -720,25 +782,44 @@ function TreeRow(props: TreeRowProps) {
           {entry.count}
         </Text>
       ) : null}
-      <Box
+      {!readOnly && <Box
         className="tree-handle"
-        title="⠿"
+        title={isMobile ? s.more : "⠿"}
+        role="button"
+        tabIndex={0}
+        aria-label={`${s.more} · ${entry.item.title}`}
         // Only the handle drags, as in Appotree: a click on the row always
         // opens the note, even if the pointer moves a little.
-        draggable
+        draggable={!isMobile}
         onDragStart={(e) => {
           e.stopPropagation();
           e.dataTransfer.effectAllowed = "move";
           e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(self));
         }}
-        sx={{ opacity: 0.35, display: "flex", cursor: "grab" }}
+        sx={{
+          opacity: 0.75,
+          display: "flex",
+          cursor: isMobile ? "pointer" : "grab",
+          alignItems: "center",
+          justifyContent: "center",
+          width: isMobile ? "44px" : ROW_HEIGHT - 4,
+          flexShrink: 0,
+          height: "100%"
+        }}
         onClick={(e) => {
           e.stopPropagation();
           openMenu();
         }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            openMenu();
+          }
+        }}
       >
-        <DragHandle size={14} />
-      </Box>
+        {isMobile ? <MoreVertical size={20} /> : <DragHandle size={14} />}
+      </Box>}
     </Flex>
   );
 }

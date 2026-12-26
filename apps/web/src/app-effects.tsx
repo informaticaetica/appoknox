@@ -18,13 +18,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { hasStartSignIn, runStartSignIn } from "./common/start-sign-in";
-import { startBackupOffers } from "./common/auto-backup";
 import React, { useEffect } from "react";
 import { useStore } from "./stores/app-store";
 import { useStore as useUserStore } from "./stores/user-store";
 import { useStore as useOnlineSyncStore } from "./stores/online-sync-store";
-import { showOnlineSyncDialog } from "./dialogs/online-sync-dialog";
 import { JournalSetupDialog } from "./dialogs/journal-setup-dialog";
+import { ensureInitialJournalNote } from "./common/journal";
+import { isVisibleLocalJournal } from "./common/journals";
 import { useEditorStore } from "./stores/editor-store";
 import { useStore as useAnnouncementStore } from "./stores/announcement-store";
 import { useStore as useSettingStore } from "./stores/setting-store";
@@ -48,6 +48,15 @@ import { logger } from "./utils/logger";
 import { showToast } from "./utils/toast";
 import { strings } from "@notesnook/intl";
 
+const requestedAdmin =
+  /^\/hq\/?$/.test(window.location.pathname) &&
+  new URLSearchParams(window.location.search).get("app") !== "1";
+const openAdmin = requestedAdmin && !IS_HQ_RELEASE;
+// Se un vecchio avvio carica il diario su /hq, riapri il pannello autonomo.
+if (requestedAdmin && IS_HQ_RELEASE)
+  window.location.replace("/hq?panel=1");
+if (openAdmin) window.history.replaceState(null, "", "/");
+
 export default function AppEffects() {
   const refreshNavItems = useStore((store) => store.refreshNavItems);
   const toggleListPane = useStore((store) => store.toggleListPane);
@@ -69,6 +78,7 @@ export default function AppEffects() {
 
       (async function () {
         await initEditorStore();
+        const initialNavigation = useEditorStore.getState().getNavigationRevision();
         await attachDesktopListeners();
         await resetFeatures();
         await refreshNavItems();
@@ -77,25 +87,52 @@ export default function AppEffects() {
         await useOnlineSyncStore.getState().init();
         // Signed in from the start screen: finish that first.
         if (hasStartSignIn()) await runStartSignIn();
+        if (!openAdmin && useOnlineSyncStore.getState().sessionExpired) {
+          const state = await db.appoSync.getState();
+          const { showOnlineSyncDialog } = await import(
+            "./dialogs/online-sync-dialog"
+          );
+          const result = await showOnlineSyncDialog("login", {
+            email: state?.username,
+            initialError:
+              "Sessione online chiusa. Accedi nuovamente per sincronizzare il quaderno."
+          });
+          if (result) await useOnlineSyncStore.getState().onSignedIn(result);
+        }
+        sessionStorage.removeItem("appojournal.onlineLogout");
+        if (openAdmin) {
+          if (!(await db.appoSync.getState())?.token) {
+            const { showOnlineSyncDialog } = await import(
+              "./dialogs/online-sync-dialog"
+            );
+            const result = await showOnlineSyncDialog("login");
+            if (result) await useOnlineSyncStore.getState().onSignedIn(result);
+          }
+          try {
+            if ((await db.appoSync.account()).isAdmin) {
+              const { AdminAccountsDialog } = await import(
+                "./dialogs/admin-accounts-dialog"
+              );
+              await AdminAccountsDialog.show({});
+            } else showToast("error", "Accesso riservato agli amministratori.");
+          } catch {
+            showToast("error", "Accesso amministratore non disponibile.");
+          }
+        }
         // First run: name the journal and choose local or online.
         else if (!useOnlineSyncStore.getState().journalName)
           await JournalSetupDialog.show({});
-        // Journals live online: a journal still only on this device is
-        // asked to go online each time it opens.
-        else {
-          const sync = useOnlineSyncStore.getState();
-          if (sync.available && !sync.username) {
-            const result = await showOnlineSyncDialog("login", {
-              initialError:
-                "Journals now live online. Sign in (or create an account) to put this journal online."
-            });
-            if (result) await useOnlineSyncStore.getState().onSignedIn(result);
-          }
+        if (!openAdmin) {
+          const current = useOnlineSyncStore.getState();
+          const journal = current.journals.find(
+            (j) => j.id === current.journalId
+          );
+          if (current.journalName && journal && isVisibleLocalJournal(journal))
+            await ensureInitialJournalNote(current.journalName);
         }
+        if (!openAdmin) await useEditorStore.getState().resumeAfterSync(initialNavigation);
         // await resetNotices();
 
-        // Encrypted backups offered every 2 hours / 5000 new characters.
-        startBackupOffers();
         await FeatureDialog.show({ featureName: "highlights" });
         await scheduleBackups();
         await scheduleFullBackups();

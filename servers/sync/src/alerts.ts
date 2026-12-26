@@ -23,14 +23,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import { D1Database, Env } from "./types";
 import { HttpError, json, now } from "./util";
 
-export type AlertEvent = "unlock" | "login" | "recovery" | "register" | "reset";
+export type AlertEvent = "unlock" | "login" | "recovery" | "register";
 
 const EVENT_LABEL: Record<AlertEvent, string> = {
   unlock: "App sbloccata con la passphrase",
   login: "Accesso alla sincronizzazione online",
   recovery: "Accesso con la chiave di recupero",
-  register: "Nuovo account di sincronizzazione creato",
-  reset: "Password dimenticata: account azzerato con il codice via email"
+  register: "Nuovo account di sincronizzazione creato"
 };
 
 // Caps that stop anyone from flooding the inbox through the public endpoint.

@@ -59,8 +59,6 @@ export interface Env {
   REGISTRATION_OPEN?: string;
   /** New accounts per IP per hour (default 5). */
   REGISTER_PER_HOUR?: string;
-  /** Better Auth sign-in attempts per IP per 15 minutes (default 10). */
-  SIGNIN_PER_15MIN?: string;
   /** E-mail address(es) that get an alert on every sign-in/unlock. */
   ALERT_EMAIL_TO?: string;
   /** Resend API key (secret). Alerts are off without it. */
@@ -75,12 +73,19 @@ export interface Env {
   MAIL_FROM?: string;
   /** The admin account's e-mail (comma-separated for several). */
   ADMIN_EMAIL?: string;
+  /** Assign administration to the first successfully registered account. */
+  FIRST_USER_ADMIN?: string;
+  /** Public HTTPS origin used in email links. */
+  PUBLIC_ORIGIN?: string;
+  ACTIVATION_FROM?: string;
+  ACTIVATION_TO?: string;
   /**
    * Temporary password (secret) for the admin's first access. It only
    * starts the creation of the admin account, which then needs a new
    * password, and stops working once the account exists.
    */
   ADMIN_TEMP_PASSWORD?: string;
+  HQ_SETUP_HASH?: string;
   /** Time zone used in the alert. Default Europe/Rome. */
   ALERT_TIMEZONE?: string;
   /** Override of the Resend endpoint, for tests. */
@@ -88,6 +93,7 @@ export interface Env {
 }
 
 export interface User {
+  access_state: "active" | "pending" | "suspended";
   id: number;
   username: string;
   salt: string;
@@ -102,7 +108,4 @@ export interface User {
   /** For sharing: the user's public key, and private key wrapped on the device. */
   public_key: string | null;
   private_key_box: string | null;
-  last_seen: number | null;
-  /** 1 when the admin suspended the account. */
-  suspended: number;
 }

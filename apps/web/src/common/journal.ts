@@ -80,3 +80,30 @@ export async function openTodayEntry(
   if (note) await useEditorStore.getState().openSession(note.id);
   return { notebookId };
 }
+
+/** Give an empty local journal a named first note, once per journal. */
+export async function ensureInitialJournalNote(
+  name: string,
+  allowOnline = false
+) {
+  const editor = useEditorStore.getState();
+  const navigation = editor.getNavigationRevision();
+  if ((await db.kv().read("journalInitialNoteId")) !== undefined) return;
+  if (
+    (!allowOnline && (await db.appoSync.getState())) ||
+    (await db.notes.exportable.count()) > 0
+  ) {
+    await db.kv().write("journalInitialNoteId", null);
+    return;
+  }
+  const id = await db.notes.add({
+    title: name,
+    content: { type: "tiptap", data: "<p></p>" }
+  });
+  await db.kv().write("journalInitialNoteId", id);
+  await useNoteStore.getState().refresh();
+  const current = useEditorStore.getState();
+  if (current.getNavigationRevision() === navigation &&
+      (!current.getActiveSession() || current.getActiveSession()?.type === "new"))
+    await current.openSession(id);
+}
