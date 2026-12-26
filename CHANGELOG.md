@@ -1,5 +1,11 @@
 # Appojournal
 
+## 1.42 · Conquista
+
+- Aggiornate le dipendenze web, il lettore PDF e la gestione della cache offline.
+- Versione e nome in codice visibili anche in accesso, recupero e amministrazione.
+- Rimossi i collegamenti a notesnook.com e ai suoi sottodomini dal codice e dalla documentazione. Restano i crediti, le licenze e i nomi tecnici del fork. Disattivati i servizi ereditati privi di un equivalente Appojournal, inclusi aggiornamenti desktop, catalogo temi remoto e proxy predefinito.
+
 ## 1.41 · Traguardo
 
 - Il proprietario apre **Condividi** accanto ad **Albero**, verifica l’email di una persona registrata e abilitata e sceglie tra sola lettura (predefinita) e modifica. Il destinatario accetta da Quaderni. La condivisione riguarda l’intero quaderno.

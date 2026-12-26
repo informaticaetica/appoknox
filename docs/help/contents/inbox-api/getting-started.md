@@ -69,7 +69,7 @@ Each key gets an expiry: `{{expiryOneDay}}`, `{{expiryOneWeek}}`, `{{expiryOneMo
 
 ### 3. Send data to the Inbox
 
-**Endpoint**: `POST https://inbox.notesnook.com/`
+**Endpoint**: `POST https://inbox.example.invalid/`
 
 #### Headers
 
@@ -150,7 +150,7 @@ Notesnook stores the result in its own editor format, so markup is kept to the e
 #### Example Request
 
 ```bash
-curl -X POST https://inbox.notesnook.com/ \
+curl -X POST https://inbox.example.invalid/ \
   -H "Content-Type: application/json" \
   -H "Authorization: <your-inbox-api-key-here>" \
   -d '{
@@ -188,7 +188,7 @@ This Zap sends every new email you receive in your Gmail inbox to your Notesnook
 
 | Field                     | Value                          |
 | ------------------------- | ------------------------------ |
-| URL                       | `https://inbox.notesnook.com/` |
+| URL                       | `https://inbox.example.invalid/` |
 | Payload Type              | `json`                         |
 | Data — `title`            | _(Gmail)_ Subject              |
 | Data — `type`             | `note`                         |
@@ -222,7 +222,7 @@ This Applet sends any email you forward to your IFTTT trigger address into your 
 
 | Field              | Value                                 |
 | ------------------ | ------------------------------------- |
-| URL                | `https://inbox.notesnook.com/`        |
+| URL                | `https://inbox.example.invalid/`        |
 | Method             | `POST`                                |
 | Content Type       | `application/json`                    |
 | Additional Headers | `Authorization: <your-inbox-api-key>` |

@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -90,7 +90,7 @@ function getContentSecurityPolicy(nonce?: string) {
   const connect_src =
     process.env.NODE_ENV === "development"
       ? "'self' ws://localhost:*"
-      : "'self' https://notesnook.com/api/v1/reports/submit";
+      : "'self'";
 
   return (
     `script-src ${script_src} 'strict-dynamic'; ` +

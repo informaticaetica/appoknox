@@ -10,11 +10,11 @@ keywords:
 
 # Is there an ETA for X feature?
 
-No — Notesnook doesn't publish dates for unreleased features. The [roadmap](https://notesnook.com/roadmap) lists everything being worked on and everything planned, but nothing on it carries a delivery date.
+No — Notesnook doesn't publish dates for unreleased features. The [roadmap](https://super.lucilio.it/appojournal-info.html) lists everything being worked on and everything planned, but nothing on it carries a delivery date.
 
 ## Where to see what's planned
 
-- The [roadmap](https://notesnook.com/roadmap) is the current picture of what is being built and what is queued.
+- The [roadmap](https://super.lucilio.it/appojournal-info.html) is the current picture of what is being built and what is queued.
 - [GitHub issues](https://github.com/streetwriters/notesnook/issues) track individual features and bugs. Subscribe to an issue and you'll be notified when it moves.
 - Release notes go out with each version, so a feature you're waiting on shows up there the moment it ships.
 

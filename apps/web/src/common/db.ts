@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -56,16 +56,16 @@ async function initializeDatabase(persistence: DatabasePersistence) {
   } else databaseKey = await getJournalKey(journalId);
 
   db.host({
-    API_HOST: getHostUrl("API_HOST", "https://api.notesnook.com"),
-    AUTH_HOST: getHostUrl("AUTH_HOST", "https://auth.streetwriters.co"),
-    SSE_HOST: getHostUrl("SSE_HOST", "https://events.streetwriters.co"),
-    ISSUES_HOST: getHostUrl("ISSUES_HOST", "https://issues.streetwriters.co"),
+    API_HOST: getHostUrl("API_HOST", "https://sync.invalid"),
+    AUTH_HOST: getHostUrl("AUTH_HOST", "https://auth.invalid"),
+    SSE_HOST: getHostUrl("SSE_HOST", "https://events.invalid"),
+    ISSUES_HOST: getHostUrl("ISSUES_HOST", "https://issues.invalid"),
     SUBSCRIPTIONS_HOST: getHostUrl(
       "SUBSCRIPTIONS_HOST",
-      "https://subscriptions.streetwriters.co"
+      "https://subscriptions.invalid"
     ),
-    MONOGRAPH_HOST: getHostUrl("MONOGRAPH_HOST", "https://monogr.ph"),
-    NOTESNOOK_HOST: getHostUrl("NOTESNOOK_HOST", "https://notesnook.com"),
+    MONOGRAPH_HOST: getHostUrl("MONOGRAPH_HOST", "https://publication.invalid"),
+    NOTESNOOK_HOST: getHostUrl("NOTESNOOK_HOST", window.location.origin),
     ...Config.get("serverUrls", {})
   });
 

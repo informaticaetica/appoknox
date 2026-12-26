@@ -1,6 +1,5 @@
 /*
-This file is part of Appojournal, a fork of the Notesnook project
-(https://notesnook.com/).
+This file is part of Appojournal, a fork of the Notesnook project.
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

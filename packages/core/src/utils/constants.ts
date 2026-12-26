@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -33,25 +33,25 @@ function isProduction() {
 
 export const hosts = {
   API_HOST: isProduction()
-    ? "https://api.notesnook.com"
+    ? "https://sync.invalid"
     : "http://localhost:5264",
   AUTH_HOST: isProduction()
-    ? "https://auth.streetwriters.co"
+    ? "https://auth.invalid"
     : "http://localhost:8264",
   SSE_HOST: isProduction()
-    ? "https://events.streetwriters.co"
+    ? "https://events.invalid"
     : "http://localhost:7264",
   SUBSCRIPTIONS_HOST: isProduction()
-    ? "https://subscriptions.streetwriters.co"
+    ? "https://subscriptions.invalid"
     : "http://localhost:9264",
   ISSUES_HOST: isProduction()
-    ? "https://issues.streetwriters.co"
+    ? "https://issues.invalid"
     : "http://localhost:2624",
   MONOGRAPH_HOST: isProduction()
-    ? "https://monogr.ph"
+    ? "https://publication.invalid"
     : "http://localhost:6264",
   NOTESNOOK_HOST: isProduction()
-    ? "https://notesnook.com"
+    ? "https://super.lucilio.it"
     : "http://localhost:8787"
 };
 

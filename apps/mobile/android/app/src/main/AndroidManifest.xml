@@ -167,7 +167,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
-                    android:host="app.notesnook.com"
+                    android:host="super.lucilio.it"
                     android:scheme="https" />
             </intent-filter>
 

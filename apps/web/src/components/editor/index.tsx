@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -589,7 +589,7 @@ export function Editor(props: EditorProps) {
         spellcheck={spellcheck}
         content={content}
         downloadOptions={{
-          corsHost: Config.get("corsProxy", "https://cors.notesnook.com")
+          corsHost: Config.get("corsProxy", "")
         }}
         onLoad={(editor) => {
           editor = editor || useEditorManager.getState().getEditor(id)?.editor;

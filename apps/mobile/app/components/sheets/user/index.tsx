@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -306,7 +306,7 @@ export const UserSheet = () => {
           {
             title: strings.documentation(),
             onPress: async () => {
-              Linking.openURL("https://docs.notesnook.com");
+              Linking.openURL("https://super.lucilio.it/appojournal-info.html");
             },
             icon: "file-document"
           },

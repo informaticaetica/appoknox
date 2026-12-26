@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -58,22 +58,22 @@ const footerLinks = [
   {
     title: "Notesnook",
     type: "link",
-    href: "https://notesnook.com"
+    href: "https://super.lucilio.it"
   },
   {
     title: "Try for free",
     type: "link",
-    href: "https://app.notesnook.com"
+    href: "https://super.lucilio.it"
   },
   {
     title: "Blog",
     type: "link",
-    href: "https://blog.notesnook.com/"
+    href: "https://super.lucilio.it/appojournal-info.html"
   },
   {
     title: "About",
     type: "link",
-    href: "https://notesnook.com/about"
+    href: "https://super.lucilio.it/appojournal-info.html"
   }
 ];
 
@@ -197,10 +197,10 @@ export function Footer({ subtitle }: { subtitle?: string }) {
           {new Date(Date.now()).getFullYear()} Streetwriters (Private) Ltd.
         </Text>
         <Flex sx={{ gap: 2 }}>
-          <Link variant="text.subBody" href="https://notesnook.com/privacy">
+          <Link variant="text.subBody" href="https://super.lucilio.it/appojournal-info.html#policies">
             Privacy Policy
           </Link>
-          <Link variant="text.subBody" href="https://notesnook.com/terms">
+          <Link variant="text.subBody" href="https://super.lucilio.it/appojournal-info.html#policies">
             Terms of Service
           </Link>
         </Flex>

@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -28,7 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  * Options:
  *   --base-url <url>   Base URL for fetching remote .map files.
- *                      Default: https://app.notesnook.com/assets/
+ *                      Default: https://super.lucilio.it/assets/
  *   --local <dir>      Directory to resolve .map files from before fetching
  *                      remotely. Useful when you have a local build handy.
  *   --cache-dir <dir>  Where to cache downloaded source maps on disk.
@@ -56,7 +56,7 @@ const argv = process.argv.slice(2);
 
 function parseArgs(argv) {
   const opts = {
-    baseUrl: "https://app.notesnook.com/assets/",
+    baseUrl: "https://super.lucilio.it/assets/",
     cacheDir: path.join(os.homedir(), ".cache", "notesnook", "sourcemaps"),
     localDir: null,
     noCache: false,
@@ -195,7 +195,7 @@ The trace may use "+" as a space (URL-encoded form).
 
 Options:
   --base-url <url>   Base URL for remote .map files
-                     (default: https://app.notesnook.com/assets/)
+                     (default: https://super.lucilio.it/assets/)
   --local <dir>      Look for .map files in this local directory first
   --cache-dir <dir>  On-disk cache for downloaded source maps
                      (default: ~/.cache/notesnook/sourcemaps)

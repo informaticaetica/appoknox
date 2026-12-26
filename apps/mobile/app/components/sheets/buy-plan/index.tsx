@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -303,7 +303,7 @@ export const BuyPlan = (props: {
               textDecorationLine: "underline"
             }}
             onPress={() => {
-              openLinkInBrowser("https://notesnook.com/privacy");
+              openLinkInBrowser("https://super.lucilio.it/appojournal-info.html#policies");
             }}
           >
             {strings.subTerms[1]()}
@@ -314,7 +314,7 @@ export const BuyPlan = (props: {
               textDecorationLine: "underline"
             }}
             onPress={() => {
-              openLinkInBrowser("https://notesnook.com/tos");
+              openLinkInBrowser("https://super.lucilio.it/appojournal-info.html#policies");
             }}
           >
             {strings.subTerms[3]()}

@@ -27,13 +27,13 @@ withDefaults(
       <a
         v-if="action === 'download'"
         class="nn-cta__button"
-        href="https://notesnook.com/downloads"
+        href="https://super.lucilio.it/installazione.html"
         >Download Notesnook</a
       >
       <a
         v-else
         class="nn-cta__button"
-        href="https://notesnook.com/pricing"
+        href="https://super.lucilio.it/appojournal-info.html"
         >See plans and pricing</a
       >
       <a class="nn-cta__link" href="/plans-and-limits">What's included in each plan</a>

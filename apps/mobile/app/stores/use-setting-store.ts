@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -199,7 +199,7 @@ export const defaultSettings: SettingStore["settings"] = {
   doubleSpacedLines: true,
   reminderNotifications: true,
   defaultSnoozeTime: "5",
-  corsProxy: "https://cors.notesnook.com",
+  corsProxy: "",
   reminderNotificationMode: "urgent",
   notificationSound: undefined,
   defaultFontFamily: "sans-serif",

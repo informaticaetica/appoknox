@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -95,6 +95,8 @@ export default defineConfig({
   logLevel: process.env.NODE_ENV === "production" ? "warn" : "info",
   resolve: {
     dedupe: [
+      "@notesnook/core",
+      "@notesnook/intl",
       "react",
       "react-dom",
       "@mdi/js",
@@ -139,6 +141,20 @@ export default defineConfig({
     }
   },
   plugins: [
+    {
+      name: "appojournal-local-imports",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.includes("/@notesnook-importer/")) return;
+        // Never send an imported image URL to the vendor proxy. The page
+        // text and embedded files remain available for local import.
+        return code
+          .replace(/https:\/\/help\.[^/]+\/importing-notes\/[a-z0-9-]+/g,
+            "https://super.lucilio.it/appojournal-info.html#import")
+          .replace(/fetch\(`https:\/\/cors\.[^/]+\/\$\{metadata\.data\.url\}`\)/g,
+            "Promise.resolve(new Response(null, { status: 403 }))");
+      }
+    },
     {
       name: "appojournal-importer-domutils",
       enforce: "pre",

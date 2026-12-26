@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -43,7 +43,7 @@ export function Header() {
         as="a"
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
-        href="https://app.notesnook.com/"
+        href="https://super.lucilio.it/"
         target="_blank"
         variant="accent"
       >

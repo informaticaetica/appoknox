@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -1158,7 +1158,7 @@ export const useEditor = (
       const url = await Linking.getInitialURL();
       let noteId =
         url &&
-        url.startsWith("https://app.notesnook.com/open_note?") &&
+        url.startsWith("https://super.lucilio.it/open_note?") &&
         new URL(url).searchParams.get("id");
       if (noteId) {
         const note = await db.notes?.note(noteId);

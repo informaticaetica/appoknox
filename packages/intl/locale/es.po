@@ -4795,8 +4795,8 @@ msgid "Login to encrypt and sync notes"
 msgstr "Inicia sesión para cifrar y sincronizar tus notas"
 
 #: src/strings.ts:2392
-msgid "Login to upload attachments. [Read more](https://notesnook.com/help/faqs/login-to-upload-attachments)"
-msgstr "Inicia sesión para subir archivos adjuntos. [Más información](https://notesnook.com/help/faqs/login-to-upload-attachments)"
+msgid "Login to upload attachments. [Read more](https://super.lucilio.it/appojournal-info.html)"
+msgstr "Inicia sesión para subir archivos adjuntos. [Más información](https://super.lucilio.it/appojournal-info.html)"
 
 #: src/strings.ts:492
 msgid "Login to your account"
@@ -9220,17 +9220,17 @@ msgid ""
 "\n"
 "Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
 "\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support."
+"If your issue is critical (e.g. notes not syncing, crashes etc.), please [open a GitHub issue](https://github.com/informaticaetica/appoknox/issues) for one-to-one support."
 msgstr ""
 "You can track your bug report at [{url}]({url}).\n"
 "\n"
 "Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
 "\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support.Puedes seguir tu informe de error en [{url}]({url}).\n"
+"If your issue is critical (e.g. notes not syncing, crashes etc.), please [open a GitHub issue](https://github.com/informaticaetica/appoknox/issues) for one-to-one support.Puedes seguir tu informe de error en [{url}]({url}).\n"
 "\n"
 "Ten en cuenta que responderemos a tu informe en el enlace anterior. **Te recomendamos que lo guardes para consultarlo más adelante.**\n"
 "\n"
-"Si tu problema es crítico (p. ej., las notas no se sincronizan, cierres inesperados, etc.), [únete a nuestra comunidad de Discord](https://go.notesnook.com/discord) para recibir atención personalizada."
+"Si tu problema es crítico (p. ej., las notas no se sincronizan, cierres inesperados, etc.), [únete a nuestra comunidad de Discord](https://github.com/informaticaetica/appoknox/issues) para recibir atención personalizada."
 
 #: src/strings.ts:1881
 msgid ""
@@ -9326,11 +9326,11 @@ msgstr "Debes cerrar sesión para cambiar o restablecer las URL de los servidore
 
 #: src/strings.ts:2506
 msgid ""
-"You need to login to restore attachments from a backup file. [Read more](https://notesnook.com/help/faqs/login-to-restore-attachments-in-backup).\n"
+"You need to login to restore attachments from a backup file. [Read more](https://super.lucilio.it/appojournal-info.html).\n"
 "  \n"
 "Continue without attachments?"
 msgstr ""
-"Debes iniciar sesión para restaurar archivos adjuntos desde un archivo de copia de seguridad. [Más información](https://notesnook.com/help/faqs/login-to-restore-attachments-in-backup).\n"
+"Debes iniciar sesión para restaurar archivos adjuntos desde un archivo de copia de seguridad. [Más información](https://super.lucilio.it/appojournal-info.html).\n"
 "  \n"
 "¿Continuar sin archivos adjuntos?"
 
@@ -9576,8 +9576,8 @@ msgid "Your support request has been forwarded"
 msgstr "Tu solicitud de soporte ha sido enviada"
 
 #: src/strings.ts:1878
-msgid "Your support request has been forwarded to our support team. We will get back to you via email as soon as possible. If you don't receive an email from us within 24-48 hours, please send us an email directly at support@notesnook.com."
-msgstr "Tu solicitud de soporte se ha enviado a nuestro equipo. Te responderemos por correo electrónico lo antes posible. Si no recibes un correo nuestro en 24-48 horas, escríbenos directamente a support@notesnook.com."
+msgid "Your support request has been forwarded to our support team. We will get back to you via email as soon as possible. "
+msgstr "Tu solicitud de soporte se ha enviado a nuestro equipo. Te responderemos por correo electrónico lo antes posible. "
 
 #: src/strings.ts:2894
 msgid "Your trial has been canceled."

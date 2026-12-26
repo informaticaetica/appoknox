@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -52,7 +52,7 @@ import { strings } from "@notesnook/intl";
 
 const appHostnames = isDevelopment()
   ? ["localhost", "127.0.0.1"]
-  : ["app.notesnook.com"];
+  : ["super.lucilio.it"];
 // Pending nn:// link to open once the window is ready (used on Windows/Linux
 // when the app is launched via the nn:// protocol for the first time).
 let pendingNNLink: string | undefined = findNNLink(process.argv);
@@ -176,9 +176,7 @@ async function createWindow() {
       callback(permission === "geolocation" ? false : true);
     }
   );
-  mainWindow.webContents.session.setSpellCheckerDictionaryDownloadURL(
-    "http://dictionaries.notesnook.com/"
-  );
+  // No third-party dictionary feed is configured.
   mainWindow.webContents.session.setProxy({ proxyRules: config.proxyRules });
 
   mainWindow.on("show", () =>

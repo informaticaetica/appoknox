@@ -95,7 +95,7 @@ http://username:password@foobar:80
 
 ## Change the CORS proxy
 
-Remote content the editor has to fetch — images pasted by URL and YouTube embeds — is routed through a proxy so the browser's cross-origin rules don't block it. The default is `https://cors.notesnook.com`. You can point it at your own if you'd rather not use ours.
+Remote content the editor has to fetch — images pasted by URL and YouTube embeds — is routed through a proxy so the browser's cross-origin rules don't block it. The default is `https://proxy.example.invalid`. You can point it at your own if you'd rather not use ours.
 
 1. Go to `{{settings}}`.
 2. Open `{{privacyAndSecurity}}` → `{{privacy}}`.

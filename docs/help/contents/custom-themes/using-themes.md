@@ -40,7 +40,7 @@ The side menu profile menu has a `{{toggleDarkLightMode}}` item, so you don't ha
 
 ## Install a theme from the theme store
 
-Every theme in the store is fetched from `themes-api.notesnook.com` and installed on your device. The list only shows themes that are compatible with the version of Notesnook you're running.
+Every theme in the store is fetched from `themes.invalid` and installed on your device. The list only shows themes that are compatible with the version of Notesnook you're running.
 
 :::tabs key:platform
 == Desktop/Web

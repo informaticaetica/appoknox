@@ -5,7 +5,7 @@
 <h1 align="center">Notesnook Desktop</h1>
 <h3 align="center">The desktop app is built using Electron & Typescript.</h3>
 <p align="center">
-<a href="https://notesnook.com/downloads">Downloads</a> | <a href="#developer-guide">Developer guide</a> | <a href="#build-instructions">How to build?</a>
+<a href="https://super.lucilio.it/installazione.html">Downloads</a> | <a href="#developer-guide">Developer guide</a> | <a href="#build-instructions">How to build?</a>
 </p>
 
 ## Getting started

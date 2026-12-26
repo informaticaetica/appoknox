@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -54,7 +54,7 @@ if (!IS_SHARE_EXTENSION) {
 
 enableFreeze(true);
 NetInfo.configure({
-  reachabilityUrl: "https://api.notesnook.com/health",
+  reachabilityUrl: "https://super.lucilio.it/app-release.json",
   reachabilityTest: (response) => {
     if (!response) return false;
     console.log("reachabilty test", response.status);

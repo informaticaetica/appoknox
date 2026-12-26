@@ -4797,8 +4797,8 @@ msgid "Login to encrypt and sync notes"
 msgstr "Zaloguj się, aby szyfrować i synchronizować notatki"
 
 #: src/strings.ts:2392
-msgid "Login to upload attachments. [Read more](https://notesnook.com/help/faqs/login-to-upload-attachments)"
-msgstr "Zaloguj się, aby przesłać załączniki. [Dowiedz się więcej](https://notesnook.com/help/faqs/login-to-upload-attachments)"
+msgid "Login to upload attachments. [Read more](https://super.lucilio.it/appojournal-info.html)"
+msgstr "Zaloguj się, aby przesłać załączniki. [Dowiedz się więcej](https://super.lucilio.it/appojournal-info.html)"
 
 #: src/strings.ts:492
 msgid "Login to your account"
@@ -9222,17 +9222,17 @@ msgid ""
 "\n"
 "Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
 "\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support."
+"If your issue is critical (e.g. notes not syncing, crashes etc.), please [open a GitHub issue](https://github.com/informaticaetica/appoknox/issues) for one-to-one support."
 msgstr ""
 "You can track your bug report at [{url}]({url}).\n"
 "\n"
 "Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
 "\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support.Postęp zgłoszenia błędu możesz śledzić pod adresem [{url}]({url}).\n"
+"If your issue is critical (e.g. notes not syncing, crashes etc.), please [open a GitHub issue](https://github.com/informaticaetica/appoknox/issues) for one-to-one support.Postęp zgłoszenia błędu możesz śledzić pod adresem [{url}]({url}).\n"
 "\n"
 "Pamiętaj, że odpowiemy na Twoje zgłoszenie pod powyższym linkiem. **Zalecamy zapisanie go na przyszłość.**\n"
 "\n"
-"Jeśli problem jest krytyczny (np. notatki się nie synchronizują, awarie itp.), [dołącz do naszej społeczności na Discordzie](https://go.notesnook.com/discord), aby uzyskać indywidualne wsparcie."
+"Jeśli problem jest krytyczny (np. notatki się nie synchronizują, awarie itp.), [dołącz do naszej społeczności na Discordzie](https://github.com/informaticaetica/appoknox/issues), aby uzyskać indywidualne wsparcie."
 
 #: src/strings.ts:1881
 msgid ""
@@ -9328,11 +9328,11 @@ msgstr "Aby zmienić lub zresetować adresy URL serwerów, musisz się wylogowa�
 
 #: src/strings.ts:2506
 msgid ""
-"You need to login to restore attachments from a backup file. [Read more](https://notesnook.com/help/faqs/login-to-restore-attachments-in-backup).\n"
+"You need to login to restore attachments from a backup file. [Read more](https://super.lucilio.it/appojournal-info.html).\n"
 "  \n"
 "Continue without attachments?"
 msgstr ""
-"Musisz się zalogować, aby przywrócić załączniki z pliku kopii zapasowej. [Dowiedz się więcej](https://notesnook.com/help/faqs/login-to-restore-attachments-in-backup).\n"
+"Musisz się zalogować, aby przywrócić załączniki z pliku kopii zapasowej. [Dowiedz się więcej](https://super.lucilio.it/appojournal-info.html).\n"
 "  \n"
 "Kontynuować bez załączników?"
 
@@ -9578,8 +9578,8 @@ msgid "Your support request has been forwarded"
 msgstr "Twoje zgłoszenie do pomocy technicznej zostało przekazane"
 
 #: src/strings.ts:1878
-msgid "Your support request has been forwarded to our support team. We will get back to you via email as soon as possible. If you don't receive an email from us within 24-48 hours, please send us an email directly at support@notesnook.com."
-msgstr "Twoje zgłoszenie zostało przekazane naszemu zespołowi pomocy technicznej. Odpowiemy e-mailem najszybciej, jak to możliwe. Jeśli w ciągu 24-48 godzin nie otrzymasz od nas wiadomości, napisz bezpośrednio na support@notesnook.com."
+msgid "Your support request has been forwarded to our support team. We will get back to you via email as soon as possible. "
+msgstr "Twoje zgłoszenie zostało przekazane naszemu zespołowi pomocy technicznej. Odpowiemy e-mailem najszybciej, jak to możliwe. "
 
 #: src/strings.ts:2894
 msgid "Your trial has been canceled."

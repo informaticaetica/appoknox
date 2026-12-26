@@ -21,7 +21,7 @@ import { join } from "node:path";
 import type { HeadConfig, TransformPageContext, PageData } from "vitepress";
 import { resolveString } from "./strings.mjs";
 
-const SITE = "https://notesnook.com/help";
+const SITE = "https://super.lucilio.it/appojournal-info.html";
 const OG_IMAGE = `${SITE}/logo.png`;
 
 const url = (relativePath: string) =>
@@ -102,7 +102,7 @@ function jsonLd(pageData: PageData, ctx: TransformPageContext) {
   const publisher = {
     "@type": "Organization",
     name: "Notesnook",
-    url: "https://notesnook.com",
+    url: "https://super.lucilio.it",
     logo: OG_IMAGE
   };
 

@@ -9,6 +9,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const versionSource = await readFile(join(root, "apps/web/src/common/appo-version.ts"), "utf8");
 const version = versionSource.match(/export const APPO_VERSION = "([\d.]+)";/)?.[1];
 if (!version) throw Error("Versione Appojournal non riconosciuta.");
+const names = await readFile(join(root, "apps/web/src/common/appo-codenames.ts"), "utf8");
+const first = names.match(/APPO_CODENAME_FIRST_VERSION = "([\d.]+)"/)?.[1];
+const catalog = names.split("APPO_CODENAMES: readonly string[] = [")[1]?.split("];")[0];
+const codename = catalog?.match(/"[^"]+"/g)?.[Math.round((Number(version) - Number(first)) * 100)]?.slice(1,-1);
+if (!codename) throw Error("Missing release codename");
 const out = resolve(process.argv[2] || join(root, "build", "hq-" + version));
 await mkdir(out, { recursive: true });
 if ((await readdir(out)).length) throw Error("La cartella di destinazione deve essere vuota: " + out);
@@ -45,7 +50,7 @@ async function page(source, destination, oldScript, entry, name) {
   const script = await bundle(join(hq, entry), name);
   const html = await readFile(join(hq, source), "utf8");
   if (!html.includes(oldScript)) throw Error("Script mancante in " + source);
-  await writeFile(join(out, destination), html.replace(oldScript, script).replaceAll("__APPO_VERSION__", version));
+  await writeFile(join(out, destination), html.replace(oldScript, script).replaceAll("__APPO_VERSION__", version).replaceAll("__APPO_NAME__", codename));
 }
 await page("index.html", "admin-panel.html", "/hq-admin.js", "admin.js", "hq-admin");
 await page("user-recovery.html", "user-recovery.html", "/hq-user-recovery-v1.js", "user-recovery.ts", "hq-user-recovery");
@@ -54,7 +59,7 @@ await page("first-access.html", "hq-first-access.html", "/hq-first-access.js", "
 await page("refresh.html", "hq-refresh.html", "/hq-refresh-v1.js", "refresh.ts", "hq-refresh");
 const index = await readFile(join(out, "index.html"), "utf8");
 await writeFile(join(out, "hq-launch.html"), index);
-await writeFile(join(out, "app-release.json"), JSON.stringify({ version }) + "\n");
+await writeFile(join(out, "app-release.json"), JSON.stringify({ version, codename }) + "\n");
 await build({ entryPoints: [join(root, "servers/sync/pages-hq.ts")],
   bundle: true, minify: true, platform: "browser", format: "esm", outfile: join(out, "_worker.js") });
 for (const file of ["_headers", "_routes.json"])

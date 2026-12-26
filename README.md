@@ -4,7 +4,7 @@
 
 <h1 align="center">Appojournal</h1>
 <h3 align="center">A private journal that stays encrypted on your device.</h3>
-<p align="center"><a href="https://appojournal.pages.dev">Demo</a> | <a href="./SECURITY.md">How it protects you</a></p>
+<p align="center"><a href="https://super.lucilio.it">Demo</a> | <a href="./SECURITY.md">How it protects you</a></p>
 
 ## Appojournal HQ
 
@@ -22,7 +22,7 @@ Read the [HQ development and deployment guide](./README-HQ.md) for the architect
 
 See the [HQ guide](./README-HQ.md#preparare-una-distribuzione) for prerequisites and deployment instructions.
 
-## 1.41 · Traguardo
+## 1.42 · Conquista
 
 See the [release notes](CHANGELOG.md) for notebook permissions, sharing indicators and per-device reading position. Build the web edition with `node scripts/build-hq.mjs` after installing the project dependencies.
 

@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -66,11 +66,12 @@ import { DefaultAppStyles } from "../../utils/styles";
 import { openLinkInBrowser } from "../../utils/functions";
 import Clipboard from "@react-native-clipboard/clipboard";
 
-const THEME_SERVER_URL = "https://themes-api.notesnook.com";
+const THEME_SERVER_URL = "https://themes.invalid";
 //@ts-ignore
 export const themeTrpcClient = createTRPCProxyClient<ThemesRouter>({
   links: [
     httpBatchLink({
+      fetch: async () => { throw new Error("Remote theme store disabled"); },
       url: THEME_SERVER_URL
     })
   ]
@@ -472,7 +473,7 @@ function ThemeSelector() {
                       actionText: strings.learnMore(),
                       func: () => {
                         openLinkInBrowser(
-                          "https://notesnook.com/help/custom-themes/introduction"
+                          "https://super.lucilio.it/appojournal-info.html"
                         );
                       }
                     });
@@ -614,6 +615,7 @@ export default function ThemeSelectorWithQueryClient() {
       links: [
         //@ts-ignore
         httpBatchLink({
+          fetch: async () => { throw new Error("Remote theme store disabled"); },
           url: THEME_SERVER_URL
         })
       ]

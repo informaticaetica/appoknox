@@ -12,7 +12,7 @@ keywords:
 
 If you prefer not to send data through Notesnook's hosted inbox instance, you have two options:
 
-1. **Run your own inbox server** — a drop-in replacement for `https://inbox.notesnook.com/` that you fully control.
+1. **Run your own inbox server** — a drop-in replacement for `https://inbox.example.invalid/` that you fully control.
 2. **Skip the inbox server entirely** — encrypt the payload locally with `gpg` and post it directly to Notesnook's API.
 
 Both approaches guarantee that unencrypted note content never touches a server you don't trust.
@@ -21,7 +21,7 @@ Both approaches guarantee that unencrypted note content never touches a server y
 
 The inbox server is a lightweight proxy: it fetches your PGP public key from Notesnook, encrypts the payload, and forwards it — no data is stored.
 
-The source code and setup instructions are available in the [notesnook-sync-server](https://github.com/streetwriters/notesnook-sync-server/tree/master/Notesnook.Inbox.API) repository. Once running, replace `https://inbox.notesnook.com/` with your own instance URL in any API calls or automation tools.
+The source code and setup instructions are available in the [notesnook-sync-server](https://github.com/streetwriters/notesnook-sync-server/tree/master/Notesnook.Inbox.API) repository. Once running, replace `https://inbox.example.invalid/` with your own instance URL in any API calls or automation tools.
 
 ::: info
 Even on Notesnook's hosted instance, your payload is encrypted with your PGP public key before it leaves the server — it cannot be read in transit or at rest.
@@ -35,7 +35,7 @@ You can bypass the inbox server entirely by doing the encryption yourself with `
 ### Step 1 — Fetch your PGP public key
 
 ```bash
-curl -s https://api.notesnook.com/inbox/public-encryption-key \
+curl -s https://sync.invalid/inbox/public-encryption-key \
   -H "Authorization: <your-inbox-api-key>" \
   | jq -r '.key' > inbox-public.asc
 ```
@@ -88,7 +88,7 @@ The Notesnook API expects a JSON object with three fields: `v` (always `1`), `al
 ```bash
 CIPHER=$(cat note.asc)
 
-curl -s -X POST https://api.notesnook.com/inbox/items \
+curl -s -X POST https://sync.invalid/inbox/items \
   -H "Content-Type: application/json" \
   -H "Authorization: <your-inbox-api-key>" \
   -d "{\"v\": 1, \"alg\": \"pgp-aes256\", \"cipher\": $(jq -Rs . <<< "$CIPHER")}"
@@ -118,7 +118,7 @@ EOF
 
 CIPHER=$(echo "$PAYLOAD" | gpg --encrypt --armor --recipient "$FINGERPRINT" 2>/dev/null)
 
-curl -s -X POST https://api.notesnook.com/inbox/items \
+curl -s -X POST https://sync.invalid/inbox/items \
   -H "Content-Type: application/json" \
   -H "Authorization: $API_KEY" \
   -d "{\"v\": 1, \"alg\": \"pgp-aes256\", \"cipher\": $(jq -Rs . <<< "$CIPHER")}"

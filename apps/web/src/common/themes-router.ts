@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -21,10 +21,11 @@ import type { ThemesRouter as ThemesRouterType } from "@notesnook/themes-server"
 import { createTRPCProxyClient, httpBatchLink } from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 
-export const THEME_SERVER_URL = "https://themes-api.notesnook.com";
+export const THEME_SERVER_URL = "https://themes.invalid";
 export const ThemesRouter = createTRPCProxyClient<ThemesRouterType>({
   links: [
     httpBatchLink({
+      fetch: async () => { throw new Error("Remote theme store disabled"); },
       url: THEME_SERVER_URL
     })
   ]

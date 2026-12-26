@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -24,7 +24,7 @@ import type { AppUpdaterEvents } from "electron-updater/out/AppUpdater";
 import { z } from "zod";
 import { config } from "../utils/config";
 import { app } from "electron";
-import { isFlatpak, isPortable, isSnap } from "../utils";
+
 
 type UpdateInfo = { version: string };
 type Progress = { percent: number };
@@ -32,13 +32,13 @@ type Progress = { percent: number };
 const t = initTRPC.create();
 let cancellationToken: CancellationToken | undefined = undefined;
 let downloadTimeout: NodeJS.Timeout | undefined = undefined;
-const updatesSupported = !isFlatpak() && !isSnap() && !isPortable();
+const updatesSupported = false;
 export const updaterRouter = t.router({
   autoUpdates: t.procedure.query(
     () => updatesSupported && config.automaticUpdates
   ),
   releaseTrack: t.procedure.query(() => config.releaseTrack),
-  install: t.procedure.query(() => autoUpdater.quitAndInstall()),
+  install: t.procedure.query(() => updatesSupported && autoUpdater.quitAndInstall()),
   download: t.procedure.query(async () => {
     if (!updatesSupported || cancellationToken) return;
     clearTimeout(downloadTimeout);
@@ -70,7 +70,7 @@ export const updaterRouter = t.router({
   toggleAutoUpdates: t.procedure
     .input(z.object({ enabled: z.boolean() }))
     .mutation(({ input: { enabled } }) => {
-      config.automaticUpdates = enabled;
+      config.automaticUpdates = updatesSupported && enabled;
     }),
   changeReleaseTrack: t.procedure
     .input(z.object({ track: z.string() }))

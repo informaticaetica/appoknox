@@ -28,7 +28,7 @@ Gift cards allow you to gift anyone a free Notesnook Pro subscription. It's a si
 
 ## Purchasing a gift card
 
-You can purchase a gift card from [https://notesnook.com/giftcards](https://notesnook.com/giftcards). There are 3 gift cards currently:
+You can purchase a gift card from [https://super.lucilio.it/appojournal-info.html](https://super.lucilio.it/appojournal-info.html). There are 3 gift cards currently:
 
 - 1 year gift card
 - 3 years gift card

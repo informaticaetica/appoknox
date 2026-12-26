@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -130,7 +130,7 @@ const getDefaultTips = (): Record<
       icon: ArrowTopRight,
       onClick() {
         window.open(
-          "https://notesnook.com/help/publish-notes-with-monographs",
+          "https://super.lucilio.it/appojournal-info.html",
           "_blank"
         );
       }

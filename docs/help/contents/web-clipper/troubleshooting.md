@@ -21,13 +21,13 @@ There are a few things you can do try:
 
 ## "Could not establish connection. Receiving end does not exist."
 
-[Notesnook Web Clipper](https://notesnook.com/notesnook-web-clipper) shows this error when it cannot clip a web page for various reasons. Usually you'll see this error on browser default pages like the new tab page, extensions page etc.
+[Notesnook Web Clipper](https://super.lucilio.it/appojournal-info.html) shows this error when it cannot clip a web page for various reasons. Usually you'll see this error on browser default pages like the new tab page, extensions page etc.
 
 However, if you are seeing this on a website it is recommended that you trigger a page reload. This will reinitialize the web clipper & hopefully proceed.
 
 ## What to do if a website appears broken in the web clip?
 
-Since the [Notesnook Web Clipper](https://notesnook.com/notesnook-web-clipper) is still in alpha-beta stage, some rendering issues are expected in the web clips. If you notice any such problem, feel free to open a new issue on our [GitHub Issue Tracker](https://github.com/streetwriters/notesnook/issues/new/choose).
+Since the [Notesnook Web Clipper](https://super.lucilio.it/appojournal-info.html) is still in alpha-beta stage, some rendering issues are expected in the web clips. If you notice any such problem, feel free to open a new issue on our [GitHub Issue Tracker](https://github.com/streetwriters/notesnook/issues/new/choose).
 
 ## Related pages
 

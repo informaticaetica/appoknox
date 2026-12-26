@@ -37,7 +37,7 @@ export default defineConfig({
   metaChunk: true,
   sitemap: {
     // Keep the trailing slash so sitemap URLs resolve under /help/.
-    hostname: "https://notesnook.com/help/",
+    hostname: "https://super.lucilio.it",
     // Only the latest docs belong in the sitemap.
     transformItems: (items) =>
       items.filter(
@@ -93,16 +93,6 @@ export default defineConfig({
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: "Notesnook Help" }],
     ["meta", { property: "og:image", content: "/logo.png" }],
-    [
-      "script",
-      {
-        async: "",
-        defer: "",
-        "data-website-id": "676a7449-2151-44f7-a8c7-3b0691cade30",
-        src: "https://aas.streetwriters.co/script.js",
-        "data-domains": "notesnook.com"
-      }
-    ]
   ],
 
   markdown: {
@@ -157,21 +147,9 @@ export default defineConfig({
 
     nav: [
       versionsNavItem,
-      { text: "Downloads", link: "https://notesnook.com/downloads" },
-      { text: "Pricing", link: "https://notesnook.com/pricing" },
-      {
-        text: "More",
-        items: [
-          { text: "Notesnook", link: "https://notesnook.com" },
-          { text: "Blog", link: "https://blog.notesnook.com" },
-          { text: "Roadmap", link: "https://notesnook.com/roadmap" },
-          { text: "Contact us", link: "https://notesnook.com/contact-us" },
-          {
-            text: "Report an issue",
-            link: "https://github.com/streetwriters/notesnook/issues/new/choose"
-          }
-        ]
-      }
+      { text: "Downloads", link: "https://super.lucilio.it/installazione.html" },
+      { text: "Appojournal", link: "https://super.lucilio.it" },
+      { text: "Report an issue", link: "https://github.com/informaticaetica/appoknox/issues" }
     ],
 
     sidebar: { ...archivedSidebars, "/": sidebar },

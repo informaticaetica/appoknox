@@ -5,7 +5,7 @@
 <h1 align="center">Notesnook Theme Builder</h1>
 <h3 align="center">The theme builder app is built using React, Typescript & Javascript.</h3>
 <p align="center">
-<a href="https://app.notesnook.com/">Try it out!</a> | <a href="#developer-guide">Developer guide</a> | <a href="#build-instructions">How to build?</a> | <a href="../desktop/">Desktop app</a>
+<a href="https://super.lucilio.it/">Try it out!</a> | <a href="#developer-guide">Developer guide</a> | <a href="#build-instructions">How to build?</a> | <a href="../desktop/">Desktop app</a>
 </p>
 
 ## Getting started

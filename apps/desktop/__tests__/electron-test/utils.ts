@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -103,7 +103,7 @@ async function launchApp(
   const app = await electron.launch({
     executablePath,
     args: IS_DEBUG ? [...args] : ["--hidden", ...args],
-    baseURL: "https://app.notesnook.com",
+    baseURL: "https://super.lucilio.it",
     acceptDownloads: true,
     env: {
       ...(process.platform === "linux"

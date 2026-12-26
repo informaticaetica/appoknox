@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -30,7 +30,7 @@ module.exports = async function (configuration) {
   const TimestampRfc3161 = "http://timestamp.acs.microsoft.com";
   const TimestampDigest = configuration.hash.toUpperCase();
   const Description = "The Notesnook app";
-  const DescriptionUrl = "https://notesnook.com/";
+  const DescriptionUrl = "https://super.lucilio.it/";
   const FilesCatalog = createCatalog(configuration.path);
 
   const command = `Invoke-TrustedSigning -Endpoint "${Endpoint}" -CodeSigningAccountName "${CodeSigningAccountName}" -CertificateProfileName "${CertificateProfileName}" -FileDigest "${FileDigest}" -TimestampRfc3161 "${TimestampRfc3161}" -TimestampDigest "${TimestampDigest}" -Description "${Description}" -DescriptionUrl "${DescriptionUrl}" -FilesCatalog "${FilesCatalog}"`;

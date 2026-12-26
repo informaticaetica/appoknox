@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://notesnook.com/help/sitemap.xml
+Sitemap: https://super.lucilio.it/appojournal-info.html

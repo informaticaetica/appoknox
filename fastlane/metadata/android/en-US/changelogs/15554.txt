@@ -1,4 +1,4 @@
-- Inbox API is now in beta. Learn more about it at https://notesnook.com/help/inbox-api/getting-started
+- Inbox API is now in beta. Learn more about it at https://super.lucilio.it/appojournal-info.html
 - Added close all tabs button in editor
 - Deeplinking support for nn:// urls
 - Set default image compression mode in Settings -> Behavior

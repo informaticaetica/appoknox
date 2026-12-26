@@ -1,15 +1,6 @@
 {
   "name": "notesnook-help",
-  "routes": [
-    {
-        "pattern": "notesnook.com/help/*",
-        "zone_name": "notesnook.com"
-    },
-    {
-        "pattern": "notesnook.com/help",
-        "zone_name": "notesnook.com"
-    }
-  ],
+  "routes": [],
   "compatibility_date": "2026-08-14",  
   "preview_urls": true,
   "assets": {

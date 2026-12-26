@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -27,7 +27,7 @@ describe.concurrent("Health check", (test) => {
   });
 
   test("Healthy host", async (t) => {
-    const host = "https://api.notesnook.com";
+    const host = "https://api.example.org";
     const result = await check(host);
     t.expect(result).toBe(true);
   });

@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -129,7 +129,7 @@ export default function Monograph() {
           <ButtonLink
             as="a"
             variant="accent"
-            href="https://app.notesnook.com/"
+            href="https://super.lucilio.it/"
             target="_blank"
           >
             Publish a note
@@ -141,7 +141,7 @@ export default function Monograph() {
               bg: "background-secondary",
               border: "1px solid var(--border)"
             }}
-            href="https://notesnook.com/help/publish-notes-with-monographs"
+            href="https://super.lucilio.it/appojournal-info.html"
             target="_blank"
           >
             How it works

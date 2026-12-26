@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -23,7 +23,7 @@ const module = {
     let retries = 3;
     while (retries-- > 0) {
       try {
-        const response = await fetch("https://api.notesnook.com/health");
+        const response = await fetch("/app-release.json", { cache: "no-store" });
         if (response.ok) return true;
       } catch {
         // ignore

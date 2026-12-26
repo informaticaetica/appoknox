@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -386,30 +386,6 @@ function Signup(props: BaseAuthComponentProps<"signup">) {
             defaultValue={form?.["confirm-password"]}
           />
           <SubmitButton text={strings.createAccount()} />
-          <Text
-            mt={4}
-            variant="subBody"
-            sx={{ fontSize: "subBody", textAlign: "center" }}
-          >
-            {strings.signupAgreement[0]()}{" "}
-            <Link
-              target="_blank"
-              rel="noreferrer"
-              href="https://notesnook.com/tos"
-              sx={{ color: "accent" }}
-            >
-              {strings.signupAgreement[1]()}
-            </Link>{" "}
-            {strings.signupAgreement[2]()}{" "}
-            <Link
-              rel="noreferrer"
-              href="https://notesnook.com/privacy"
-              sx={{ color: "accent" }}
-            >
-              {strings.signupAgreement[3]()}
-            </Link>
-            . {strings.signupAgreement[4]()}
-          </Text>
         </>
       )}
     </AuthForm>

@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -45,6 +45,7 @@ import { strings } from "@notesnook/intl";
 const ThemesClient = ThemesTRPC.createClient({
   links: [
     httpBatchLink({
+      fetch: async () => { throw new Error("Remote theme store disabled"); },
       url: THEME_SERVER_URL
     })
   ]

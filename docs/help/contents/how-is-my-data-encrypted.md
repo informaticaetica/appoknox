@@ -87,7 +87,7 @@ Encryption takes place when you sync. Each item in the database is encrypted sep
    5. ItemId `id`
 
 ::: info
-See the whole process in action [here.](https://vericrypt.notesnook.com/)
+See the whole process in action [here.](https://super.lucilio.it/appojournal-info.html)
 
 :::
 

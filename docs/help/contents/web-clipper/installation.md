@@ -13,11 +13,11 @@ schema: howto
 
 ## Chromium-based browsers
 
-[Go to chrome webstore](https://chrome.google.com/webstore/detail/notesnook-web-clipper/kljhpemdlcnjohmfmkogahelkcidieaj) to get the latest version of the [web clipper for Notesnook](https://notesnook.com/notesnook-web-clipper).
+[Go to chrome webstore](https://chrome.google.com/webstore/detail/notesnook-web-clipper/kljhpemdlcnjohmfmkogahelkcidieaj) to get the latest version of the [web clipper for Notesnook](https://super.lucilio.it/appojournal-info.html).
 
 ## Firefox-based browsers
 
-1. Download the .xpi file from [here](https://notesnook.com/notesnook-web-clipper)
+1. Download the .xpi file from [here](https://super.lucilio.it/appojournal-info.html)
 2. A pop-up will appear, select "Continue to Installation".
 3. Select "Add".
 

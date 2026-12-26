@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -1133,7 +1133,7 @@ export function getSettingsGroups(): SettingSection[] {
           name: strings.corsBypass(),
           description: strings.corsBypassDesc(),
           inputProperties: {
-            defaultValue: "https://cors.notesnook.com",
+            defaultValue: "",
             autoCorrect: false,
             keyboardType: "url"
           },
@@ -1765,7 +1765,7 @@ export function getSettingsGroups(): SettingSection[] {
           id: "docs-link",
           name: strings.documentation(),
           modifer: async () => {
-            Linking.openURL("https://notesnook.com/help/");
+            Linking.openURL("https://super.lucilio.it/appojournal-info.html");
           },
           description: strings.documentationDesc(),
           icon: "file-document"
@@ -1850,7 +1850,7 @@ export function getSettingsGroups(): SettingSection[] {
           icon: "briefcase-outline",
           modifer: async () => {
             try {
-              await Linking.openURL("https://notesnook.com/tos");
+              await Linking.openURL("https://super.lucilio.it/appojournal-info.html#policies");
             } catch (e) {
               console.error(e);
             }
@@ -1863,7 +1863,7 @@ export function getSettingsGroups(): SettingSection[] {
           icon: "shield-outline",
           modifer: async () => {
             try {
-              await Linking.openURL("https://notesnook.com/privacy");
+              await Linking.openURL("https://super.lucilio.it/appojournal-info.html#policies");
             } catch (e) {
               console.error(e);
             }
@@ -1890,7 +1890,7 @@ export function getSettingsGroups(): SettingSection[] {
           icon: "monitor",
           modifer: async () => {
             try {
-              await Linking.openURL("https://notesnook.com/downloads");
+              await Linking.openURL("https://super.lucilio.it/installazione.html");
             } catch (e) {
               console.error(e);
             }
@@ -1903,7 +1903,7 @@ export function getSettingsGroups(): SettingSection[] {
           icon: "chart-timeline",
           modifer: async () => {
             try {
-              await Linking.openURL("https://notesnook.com/roadmap/");
+              await Linking.openURL("https://super.lucilio.it/appojournal-info.html");
             } catch (e) {
               console.error(e);
             }
@@ -1928,7 +1928,7 @@ export function getSettingsGroups(): SettingSection[] {
           icon: "alpha-v",
           modifer: async () => {
             try {
-              await Linking.openURL("https://notesnook.com");
+              await Linking.openURL("https://super.lucilio.it");
             } catch (e) {
               console.error(e);
             }

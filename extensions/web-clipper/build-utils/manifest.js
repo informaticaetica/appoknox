@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -35,10 +35,8 @@ const ACTION = {
 
 const nnHost =
   process.env.NODE_ENV === "production"
-    ? "*://app.notesnook.com/*"
+    ? "*://super.lucilio.it/*"
     : "*://localhost/*";
-const v3nnHost = "*://v3.notesnook.com/*";
-const corsHost = "https://cors.notesnook.com/*";
 const common = {
   name: "Notesnook Web Clipper",
   version,
@@ -50,11 +48,11 @@ const common = {
 
 const v2 = {
   ...common,
-  permissions: [...common.permissions, corsHost, nnHost, v3nnHost],
+  permissions: [...common.permissions, nnHost],
   optional_permissions: ["http://*/*", "https://*/*"],
   browser_specific_settings: {
     gecko: {
-      id: "notesnook-web-clipper-unlisted@notesnook.com",
+      id: "appojournal-clipper@super.lucilio.it",
       strict_min_version: "105.0"
     }
   },
@@ -68,7 +66,7 @@ const v2 = {
 const v3 = {
   ...common,
   permissions: [...common.permissions, "scripting"],
-  host_permissions: [corsHost, nnHost],
+  host_permissions: [nnHost],
   optional_host_permissions: ["http://*/*", "https://*/*"],
   manifest_version: 3,
   background: {

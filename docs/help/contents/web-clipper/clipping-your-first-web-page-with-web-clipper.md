@@ -43,7 +43,7 @@ Before you can clip pages, you must connect the web clipper with the Notesnook w
 
 ## Selecting the clipping area
 
-The [web clipper](https://notesnook.com/notesnook-web-clipper) provides a few options to help you clip exactly the part of the page you need:
+The [web clipper](https://super.lucilio.it/appojournal-info.html) provides a few options to help you clip exactly the part of the page you need:
 
 ![The clipping area options in the Notesnook Web Clipper](/static/web-clipper/clipping-area.png)
 

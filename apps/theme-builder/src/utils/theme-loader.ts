@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -55,7 +55,7 @@ export async function loadThemeFromPullRequest(id: string) {
 export async function loadThemeFromURL(url: string) {
   try {
     return loadThemeFromJSON(
-      await fetch(`https://cors.notesnook.com/${url}`).then((res) => res.json())
+      await fetch(url, { credentials: "omit" }).then((res) => res.json())
     );
   } catch (err) {
     console.error(err);

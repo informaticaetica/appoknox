@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -26,7 +26,7 @@ import type { Config } from "@notesnook/clipper/dist/types";
 
 export const SETTINGS_KEY = "settings";
 export const DEFAULT_SETTINGS: Config = {
-  corsProxy: "https://cors.notesnook.com",
+  corsProxy: "",
   images: true,
   inlineImages: true
 };
@@ -89,7 +89,7 @@ export function Settings() {
           name="corsProxy"
           type="url"
           defaultValue={settings?.corsProxy}
-          placeholder="https://cors.notesnook.com"
+          placeholder=""
           sx={{ p: 1, py: "7px", mt: 1 }}
         />
       </Label>

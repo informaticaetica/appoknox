@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -176,7 +176,7 @@ const onAppOpenedFromURL = async (event: {
   const parsedLink = isInternalLink(url) ? parseInternalLink(url) : undefined;
 
   try {
-    if (url.startsWith("https://app.notesnook.com/account/verified")) {
+    if (url.startsWith("https://super.lucilio.it/account/verified")) {
       await onUserEmailVerified();
     } else if (url.startsWith("ShareMedia://QuickNoteWidget")) {
       editorState().movedAway = false;
@@ -185,7 +185,7 @@ const onAppOpenedFromURL = async (event: {
       return;
     } else if (
       parsedLink?.type === "note" ||
-      url.startsWith("https://app.notesnook.com/open_note?")
+      url.startsWith("https://super.lucilio.it/open_note?")
     ) {
       const id = parsedLink?.id || new URL(url).searchParams.get("id");
 
@@ -202,7 +202,7 @@ const onAppOpenedFromURL = async (event: {
       }
     } else if (
       (parsedLink?.type === "notebook" ||
-        url.startsWith("https://app.notesnook.com/open_notebook?")) &&
+        url.startsWith("https://super.lucilio.it/open_notebook?")) &&
       !event.isInitialUrl
     ) {
       const id = parsedLink?.id || new URL(url).searchParams.get("id");
@@ -219,7 +219,7 @@ const onAppOpenedFromURL = async (event: {
       }
     } else if (
       (parsedLink?.type === "tag" ||
-        url.startsWith("https://app.notesnook.com/open_tag?")) &&
+        url.startsWith("https://super.lucilio.it/open_tag?")) &&
       !event.isInitialUrl
     ) {
       const id = parsedLink?.id || new URL(url).searchParams.get("id");
@@ -237,7 +237,7 @@ const onAppOpenedFromURL = async (event: {
       }
     } else if (
       (parsedLink?.type === "color" ||
-        url.startsWith("https://app.notesnook.com/open_color?")) &&
+        url.startsWith("https://super.lucilio.it/open_color?")) &&
       !event.isInitialUrl
     ) {
       const id = parsedLink?.id || new URL(url).searchParams.get("id");
@@ -253,13 +253,13 @@ const onAppOpenedFromURL = async (event: {
           });
         }
       }
-    } else if (url.startsWith("https://app.notesnook.com/open_reminder")) {
+    } else if (url.startsWith("https://super.lucilio.it/open_reminder")) {
       const id = new URL(url).searchParams.get("id");
       if (id) {
         const reminder = await db.reminders.reminder(id);
         if (reminder) AddReminder.present(reminder);
       }
-    } else if (url.startsWith("https://app.notesnook.com/new_reminder")) {
+    } else if (url.startsWith("https://super.lucilio.it/new_reminder")) {
       const reminderFeature = await isFeatureAvailable("activeReminders");
       if (!reminderFeature.isAllowed) {
         ToastManager.show({

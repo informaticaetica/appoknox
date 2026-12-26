@@ -188,7 +188,7 @@ public class WidgetUtils {
         views.setTextViewText(R.id.reminder_time, formatReminderTime(context, reminder));
 
         Intent fillInIntent = new Intent();
-        fillInIntent.setData(Uri.parse("https://app.notesnook.com/open_reminder?id=" + reminder.getId()));
+        fillInIntent.setData(Uri.parse("https://super.lucilio.it/open_reminder?id=" + reminder.getId()));
         fillInIntent.putExtra(RCTNNativeModule.IntentType, "OpenReminder");
         fillInIntent.putExtra(ReminderWidgetProvider.OpenReminderId, reminder.getId());
         views.setOnClickFillInIntent(R.id.reminder_item_btn, fillInIntent);

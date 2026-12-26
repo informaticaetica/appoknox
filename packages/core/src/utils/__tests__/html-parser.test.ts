@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -205,8 +205,8 @@ describe("sanitizeHtml", () => {
   });
 
   it("preserves safe links with http/https href", () => {
-    const result = sanitizeHtml('<a href="https://notesnook.com">Notes</a>');
-    expect(result).toContain('href="https://notesnook.com"');
+    const result = sanitizeHtml('<a href="https://example.org">Notes</a>');
+    expect(result).toContain('href="https://example.org"');
     expect(result).toContain("Notes");
   });
 

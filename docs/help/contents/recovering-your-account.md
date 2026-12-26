@@ -31,7 +31,7 @@ The recent versions of Notesnook have updated the login flow. It is now **mandat
 :::tabs key:platform
 == Desktop/Web
 
-1. Go to [Notesnook Login page](https://app.notesnook.com/login)
+1. Go to [Notesnook Login page](https://super.lucilio.it/login)
 2. Enter your email & continue
 3. Verify your 2FA & continue
 4. On the next page, click `{{forgotPassword}}`

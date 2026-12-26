@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -18,9 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 export const APP_URL =
   process.env.NODE_ENV === "production"
-    ? "https://app.notesnook.com"
+    ? "https://super.lucilio.it"
     : "http://localhost:3000";
 export const APP_URL_FILTER =
   process.env.NODE_ENV === "production"
-    ? ["*://app.notesnook.com/*", "*://v3.notesnook.com/*"]
+    ? ["*://super.lucilio.it/*"]
     : ["*://localhost/*"];

@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -109,7 +109,7 @@ export const PrivacySettings: SettingsGroup[] = [
         title: strings.corsBypass(),
         description: strings.corsBypassDesc(),
         // The web app's CSP only allows connections to its own server, so a
-        // CORS proxy (Notesnook's by default) can never be reached.
+        // CORS proxy (disabled by default) can never be reached.
         isHidden: () => !IS_DESKTOP_APP,
         components: [
           {
@@ -121,7 +121,7 @@ export const PrivacySettings: SettingsGroup[] = [
                 description: strings.corsBypassDesc(),
                 defaultValue: Config.get(
                   "corsProxy",
-                  "https://cors.notesnook.com"
+                  ""
                 )
               });
               if (!result) return;

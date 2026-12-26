@@ -6,7 +6,7 @@
     "web-clipper"
   ],
   "author": "Abdullah Atta <abdullahatta@streetwriters.co>",
-  "homepage": "https://notesnook.com/",
+  "homepage": "https://super.lucilio.it/",
   "license": "GPL-3.0-or-later",
   "main": "dist/index.js",
   "devDependencies": {

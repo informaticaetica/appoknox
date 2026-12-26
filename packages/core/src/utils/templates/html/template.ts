@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -48,7 +48,7 @@ export function template(data: TemplateData) {
         ? `<meta name="tags" content="${escapeUTF8(data.tags.join(", "))}" />`
         : ""
     }
-    <link rel="stylesheet" href="https://app.notesnook.com/assets/editor-styles.css?d=1690887574068">
+    <link rel="stylesheet" href="https://super.lucilio.it/assets/editor-styles.css?d=1690887574068">
 
     <style>
 

@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -1873,9 +1873,9 @@ All attachments will be downloaded & cached again on access.
 
 Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**
 
-If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support.`,
+If your issue is critical (e.g. notes not syncing, crashes etc.), please [open a GitHub issue](https://github.com/informaticaetica/appoknox/issues) for one-to-one support.`,
   supportEmailMessage: () =>
-    t`Your support request has been forwarded to our support team. We will get back to you via email as soon as possible. If you don't receive an email from us within 24-48 hours, please send us an email directly at support@notesnook.com.`,
+    t`Your support request has been forwarded to our support team. We will get back to you via email as soon as possible. `,
   featureRequestMessage: (
     url: string
   ) => t`You can track your feature request at [${url}](${url}).
@@ -2389,7 +2389,7 @@ Use this if changes from other devices are not appearing on this device. This wi
   clickToDirectlyClaimPromo: () =>
     t`Click here to directly claim the promotion.`,
   loginToUploadAttachments: () =>
-    t`Login to upload attachments. [Read more](https://notesnook.com/help/faqs/login-to-upload-attachments)`,
+    t`Login to upload attachments. [Read more](https://super.lucilio.it/appojournal-info.html)`,
   views: () => t`Views`,
   noPassword: () => t`No password`,
   publishToTheWeb: () => t`Publish to the web`,
@@ -2503,7 +2503,7 @@ Use this if changes from other devices are not appearing on this device. This wi
   currentPasswordRequired: () => t`Current password required`,
   loginToRestoreAttachments: () => t`Login required to restore attachments`,
   loginToRestoreAttachmentsDesc: () =>
-    t`You need to login to restore attachments from a backup file. [Read more](https://notesnook.com/help/faqs/login-to-restore-attachments-in-backup).
+    t`You need to login to restore attachments from a backup file. [Read more](https://super.lucilio.it/appojournal-info.html).
   
 Continue without attachments?`,
   pleaseLoginToDownloadAttachments: () =>

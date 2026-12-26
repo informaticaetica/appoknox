@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -72,7 +72,7 @@ for (const website of Websites) {
 
     const result = await page.evaluate(async () => {
       const html = await window.clipper.clipPage(window.document, false, {
-        corsProxy: "https://cors.notesnook.com",
+        corsProxy: "",
         images: true,
         inlineImages: true,
         styles: true

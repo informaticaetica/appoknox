@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -44,7 +44,7 @@ export function LoginToNotesnook() {
         the underlying encryption actually works. To do this,{" "}
         <Link
           target="_blank"
-          href="https://blog.notesnook.com/notesnook-is-going-open-source"
+          href="https://super.lucilio.it/appojournal-info.html"
           sx={{ color: "primary", fontWeight: "bold" }}
         >
           we have completely open sourced Notesnook.
@@ -80,7 +80,7 @@ export function LoginToNotesnook() {
       </Text>
       <Button
         sx={{ alignSelf: "center", mt: 2 }}
-        onClick={() => window.open("https://app.notesnook.com/login", "_blank")}
+        onClick={() => window.open("https://super.lucilio.it/login", "_blank")}
       >
         Get Started by Logging in
       </Button>

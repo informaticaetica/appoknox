@@ -84,10 +84,10 @@ Public URLs are how the servers can generate valid publicly accessible URLs for 
 
 | Variable                        | Description                                                                                         | Example                                            |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `NOTESNOOK_APP_PUBLIC_URL`      | If you're self-hosting the web app too, you put the url to it here, otherwise, leave it alone.      | [https://app.notesnook.com/](#public-urls)         |
+| `NOTESNOOK_APP_PUBLIC_URL`      | If you're self-hosting the web app too, you put the url to it here, otherwise, leave it alone.      | [https://super.lucilio.it/](#public-urls)         |
 | `MONOGRAPH_PUBLIC_URL`          | This is the url for the monograph server, it is also where published notes will be accessible from. | [https://monogr.ph/](#public-urls)                 |
 | `AUTH_SERVER_PUBLIC_URL`        | This is the url for the auth server.                                                                | [https://auth.streetwriters.co/](#public-urls)     |
-| `ATTACHMENTS_SERVER_PUBLIC_URL` | This is the url for the attachments server. It's where your attachments will be downloaded from.    | [https://attachments.notesnook.com/](#public-urls) |
+| `ATTACHMENTS_SERVER_PUBLIC_URL` | This is the url for the attachments server. It's where your attachments will be downloaded from.    | [https://attachments.example.invalid/](#public-urls) |
 
 You don't need to configure the sse/events server's public url in the `.env` file, but it is required to forward it through your reverse proxy.
 
@@ -111,7 +111,7 @@ d27f6207fb93   mongo:7.0.12                               "docker-entrypoint.s�
 2bde52e0102d   willfarrell/autoheal:latest                "/docker-entrypoint …"   38 minutes ago   Up 38 minutes (healthy)  notesnook-autoheal-1
 ```
 
-Everything should show as healthy, and there should be 7 containers listed at this point. If there are less than 7, or any show as unhealthy, something went wrong. Our [Discord community](https://go.notesnook.com/discord) may be able to assist you.
+Everything should show as healthy, and there should be 7 containers listed at this point. If there are less than 7, or any show as unhealthy, something went wrong. Our [Discord community](https://github.com/informaticaetica/appoknox/issues) may be able to assist you.
 
 #### Exposing to the internet
 
@@ -182,7 +182,7 @@ Four, and all of them are required.
 | `{{sseServer}}`       | _"Server used to receive important notifications & events."_     |
 | `{{monographServer}}` | _"Server used to host your published notes."_                    |
 
-By default these are `https://api.notesnook.com`, `https://auth.streetwriters.co`, `https://events.streetwriters.co` and `https://monogr.ph`.
+By default these are `https://sync.invalid`, `https://auth.streetwriters.co`, `https://events.streetwriters.co` and `https://monogr.ph`.
 
 The apps validate all four together — you cannot self-host the sync server and leave the others pointing at Notesnook. `{{allServerUrlsRequired}}`
 

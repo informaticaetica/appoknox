@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -23,7 +23,7 @@ import { Monograph } from "./types";
 import Turnstile from "react-turnstile";
 import { BaseThemeProvider } from "../theme-provider";
 
-const BASE_URL = "https://notesnook.com/api/v1/reports";
+
 
 const REPORT_TYPES = [
   {
@@ -59,26 +59,8 @@ export default function ReportDialog({
   const formRef = useRef<HTMLFormElement>(null);
   const [status, setStatus] = useState<SubmitStatus>();
 
-  const onSubmit = useCallback(async (body: FormData) => {
-    try {
-      setStatus(undefined);
-      const response = await fetch(`${BASE_URL}/submit`, {
-        method: "post",
-        body
-      });
-      const json = (await response.json()) as { error: string };
-
-      if (!response.ok) {
-        setStatus({ success: false, error: json.error });
-      } else {
-        setStatus({ success: true });
-      }
-    } catch (e) {
-      if (e instanceof Error) {
-        setStatus({ success: false, error: e.message });
-        console.error(e);
-      }
-    }
+  const onSubmit = useCallback(async (_body: FormData) => {
+    setStatus({ success: false, error: "Reporting is unavailable on this instance." });
   }, []);
 
   return (

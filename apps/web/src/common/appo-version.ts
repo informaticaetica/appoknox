@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -22,9 +22,9 @@ import { APPO_CODENAME_FIRST_VERSION, APPO_CODENAMES } from "./appo-codenames";
 /**
  * Appojournal's own version, shown in the top bar and on the unlock screen
  * so it is easy to see which build is loaded. Raise it by 0.01 in every
- * pull request; the code name follows from the version (appo-codenames.ts).
+ * release; the code name follows from the version (appo-codenames.ts).
  */
-export const APPO_VERSION = "1.41";
+export const APPO_VERSION = "1.42";
 
 /** The WordPress package is isolated from HQ data and opens local journals. */
 export const ONLINE_JOURNALS_ENABLED =

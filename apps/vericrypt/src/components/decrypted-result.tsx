@@ -1,5 +1,5 @@
 /*
-This file is part of the Notesnook project (https://notesnook.com/)
+This file is part of the Notesnook project
 
 Copyright (C) 2023 Streetwriters (Private) Limited
 
@@ -160,7 +160,7 @@ export function DecryptedResult(props: DecryptedResultProps) {
             support@streetwriters.co
           </Link>{" "}
           or{" "}
-          <Link href="https://go.notesnook.com/discord">join our Discord community</Link>.
+          <Link href="https://github.com/informaticaetica/appoknox/issues">open a GitHub issue</Link>.
           We&apos;ll do our best to alleviate all your worries.
         </Text>
       </Accordion>

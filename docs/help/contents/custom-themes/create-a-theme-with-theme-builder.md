@@ -13,7 +13,7 @@ schema: howto
 
 The Theme Builder provides an easy and accessible way to create themes for Notesnook without prior technical knowledge. The purpose of this tool is to allow anyone, especially a layman, to tweak Notesnook according to their liking.
 
-You can access the Theme Builder at [https://theme-builder.notesnook.com](https://theme-builder.notesnook.com).
+You can access the Theme Builder at [https://super.lucilio.it/appojournal-info.html](https://super.lucilio.it/appojournal-info.html).
 
 ::: info
 The Theme Builder is a full copy of the Notesnook web app, with an extra panel for tweaking the colors. You can use it to sign into your account, create notes, and everything else you do in the Notesnook app.
@@ -32,7 +32,7 @@ Before you can create your own theme, it is best to select a starter theme to bu
 
 The Theme Builder makes this very easy:
 
-1. Open the [Theme Builder](https://theme-builder.notesnook.com).
+1. Open the [Theme Builder](https://super.lucilio.it/appojournal-info.html).
 2. Go to `Settings > Appearance > Themes` and select any theme from the list.
 
 ::: warning
