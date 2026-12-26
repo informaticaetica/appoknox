@@ -170,6 +170,8 @@ export default defineConfig({
             mode: "production",
             workbox: { mode: "production" },
             injectManifest: {
+              // Keep the plan list available offline in the full Pages build.
+              maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
               globPatterns: ["**/*.{js,css,html,wasm}", "**/Inter-*.woff2"],
               globIgnores: [
                 "**/node_modules/**/*",

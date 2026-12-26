@@ -37,7 +37,6 @@ import {
   MeasuringStrategy
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -64,6 +63,11 @@ import { Icon } from "@notesnook/ui";
 import { useIsFeatureAvailable } from "@notesnook/common";
 import { strings } from "@notesnook/intl";
 import { checkFeature } from "../../../common";
+
+import { moveItem, getItemGroup, isSubgroup, isGroup, isItem } from "./toolbar-tree";
+import type { Item, Group, Subgroup, TreeNode } from "./toolbar-tree";
+export { moveItem } from "./toolbar-tree";
+export type { Item, Group, Subgroup, TreeNode } from "./toolbar-tree";
 
 export function CustomizeToolbar() {
   const sensors = useSensors(
@@ -413,28 +417,6 @@ function SortableWrapper(props: SortableWrapperProps) {
   );
 }
 
-type TreeNodeType = "group" | "item";
-type BaseTreeNode<Type extends TreeNodeType> = {
-  type: Type;
-  id: string;
-  title: string;
-  depth: number;
-};
-
-export type Subgroup = BaseTreeNode<"group"> & {
-  collapsed?: boolean;
-};
-
-export type Group = BaseTreeNode<"group">;
-
-export type Item = BaseTreeNode<"item"> & {
-  toolId: ToolId;
-  icon: string;
-  collapsed?: boolean;
-};
-
-export type TreeNode = Group | Item | Subgroup;
-
 function flatten(tools: ToolbarGroupDefinition[], depth = 0): TreeNode[] {
   const nodes: TreeNode[] = [];
   let groupCount = 1;
@@ -546,39 +528,6 @@ function canMoveGroup(
   return true;
 }
 
-export function moveItem(
-  items: TreeNode[],
-  fromId: string,
-  toId: string
-): TreeNode[] {
-  const fromIndex = items.findIndex((i) => i.id === fromId);
-  const toIndex = items.findIndex((i) => i.id === toId);
-
-  const fromItem = items[fromIndex];
-  const toItem = items[toIndex];
-
-  if (!fromItem || !isItem(fromItem)) return items;
-
-  const movingToGroup = isGroup(toItem) || isSubgroup(toItem);
-
-  // calculate the correct depth based on where the item is being moved
-  if (movingToGroup) {
-    // if moving to a group/subgroup, set depth to group's depth + 1
-    fromItem.depth = toItem.depth + 1;
-  } else {
-    // if moving to another item, set depth to match the target item's depth
-    fromItem.depth = toItem.depth;
-  }
-
-  const newArray = arrayMove(items, fromIndex, toIndex);
-
-  // do not allow moving an item if there's no group over it
-  const itemGroup = getItemGroup(newArray, fromItem);
-  if (!isGroup(itemGroup) && !isSubgroup(itemGroup)) return items;
-
-  return newArray;
-}
-
 function removeGroup(items: TreeNode[], groupId: string): TreeNode[] {
   const newArray = items.slice();
   const fromGroup = getGroup(items, groupId);
@@ -633,18 +582,6 @@ function isCollapsed(item: TreeNode, activeItem: TreeNode): boolean {
   return false;
 }
 
-function isSubgroup(item: TreeNode): item is Subgroup {
-  return item.type === "group" && item.depth > 0;
-}
-
-function isGroup(item: TreeNode): item is Group {
-  return item.type === "group" && item.depth === 0;
-}
-
-function isItem(item: TreeNode): item is Item {
-  return item.type === "item";
-}
-
 function isTrash(item: TreeNode): boolean {
   return item.id === "trash";
 }
@@ -652,15 +589,6 @@ function isTrash(item: TreeNode): boolean {
 function isDeleted(items: TreeNode[], item: TreeNode): boolean {
   const group = getItemGroup(items, item);
   return group.id === "trash";
-}
-
-function getItemGroup(items: TreeNode[], item: TreeNode) {
-  const index = items.findIndex((i) => i.id === item.id);
-  for (let i = index; i >= 0; --i) {
-    const item = items[i];
-    if (isGroup(item) || isSubgroup(item)) return item;
-  }
-  return items[0];
 }
 
 type ResolvedGroup = {
