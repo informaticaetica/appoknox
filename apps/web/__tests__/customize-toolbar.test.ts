@@ -23,7 +23,7 @@ import {
   Subgroup,
   TreeNode,
   moveItem
-} from "../src/dialogs/settings/components/customize-toolbar";
+} from "../src/dialogs/settings/components/toolbar-tree";
 import { describe, it, expect } from "vitest";
 
 describe("moveItem function", () => {

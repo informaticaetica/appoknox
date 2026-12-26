@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { Worker, Viewer, PasswordStatus } from "@react-pdf-viewer/core";
 import "@react-pdf-viewer/core/lib/styles/index.css";
 import { ToolbarSlot, toolbarPlugin } from "@react-pdf-viewer/toolbar";
@@ -57,7 +58,7 @@ export function PdfPreview(props: PdfPreviewProps) {
   const theme = useThemeStore((state) => state.colorScheme);
 
   return (
-    <Worker workerUrl="/pdf.worker.min.js">
+    <Worker workerUrl={pdfWorkerUrl}>
       <Flex sx={{ p: 1, pt: 0, justifyContent: "space-between" }}>
         <Toolbar>
           {(props: ToolbarSlot) => {

@@ -54,7 +54,8 @@ export default defineConfig({
   root: "src/",
   publicDir: isThemeBuilder ? path.join(__dirname, "public") : "../public",
   build: {
-    target: isDesktop ? "esnext" : "modules",
+    // PDF.js 4 uses top-level await in its lazy-loaded ES module.
+    target: isDesktop ? "esnext" : ["es2022", "edge89", "firefox89", "chrome89", "safari15"],
     outDir: "../build",
     minify: "esbuild",
     cssMinify: true,
@@ -106,6 +107,7 @@ export default defineConfig({
     ],
 
     alias: [
+      { find: /^pdfjs-dist$/, replacement: "pdfjs-dist/legacy/build/pdf.mjs" },
       {
         find: /\/desktop-bridge$/gm,
         replacement: isDesktop
@@ -137,6 +139,15 @@ export default defineConfig({
     }
   },
   plugins: [
+    {
+      name: "appojournal-importer-domutils",
+      enforce: "pre",
+      resolveId(source, importer) {
+        if (source === "domutils" && importer?.startsWith(path.join(__dirname, "node_modules") + path.sep)) {
+          return path.join(__dirname, "compat/domutils.js");
+        }
+      }
+    },
     ...(isAnalyzing
       ? [
           visualizer({
@@ -159,11 +170,13 @@ export default defineConfig({
             mode: "production",
             workbox: { mode: "production" },
             injectManifest: {
+              // Keep the plan list available offline in the full Pages build.
+              maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
               globPatterns: ["**/*.{js,css,html,wasm}", "**/Inter-*.woff2"],
               globIgnores: [
                 "**/node_modules/**/*",
                 "**/code-lang-*.js",
-                "pdf.worker.min.js"
+                "**/pdf.worker*.mjs"
               ]
             }
           })
