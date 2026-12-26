@@ -41,7 +41,7 @@
     "@notesnook/intl": "file:../../packages/intl",
     "@notesnook/ui": "file:../../packages/ui",
     "@trpc/client": "10.45.2",
-    "@trpc/server": "10.45.2",
+    "@trpc/server": "10.45.3",
     "better-sqlite3-multiple-ciphers": "^12.4.1",
     "electron-trpc": "0.7.1",
     "electron-updater": "^6.6.2",
