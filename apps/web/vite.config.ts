@@ -54,7 +54,8 @@ export default defineConfig({
   root: "src/",
   publicDir: isThemeBuilder ? path.join(__dirname, "public") : "../public",
   build: {
-    target: isDesktop ? "esnext" : "modules",
+    // Preserve the previous browser targets for both the app and Vite 7 workers.
+    target: isDesktop ? "esnext" : ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
     outDir: "../build",
     minify: "esbuild",
     cssMinify: true,

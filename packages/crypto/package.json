@@ -27,7 +27,7 @@
     "@notesnook/sodium": "file:../sodium"
   },
   "devDependencies": {
-    "vitest": "2.1.8"
+    "vitest": "4.1.12"
   },
   "repository": {
     "type": "git",

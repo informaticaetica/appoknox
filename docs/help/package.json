@@ -35,5 +35,8 @@
     "vitepress": "^1.6.4",
     "vitepress-plugin-tabs": "^0.9.1",
     "wrangler": "^4.123.0"
+  },
+  "overrides": {
+    "vite": "6.4.6"
   }
 }

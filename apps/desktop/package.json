@@ -40,8 +40,8 @@
   "dependencies": {
     "@notesnook/intl": "file:../../packages/intl",
     "@notesnook/ui": "file:../../packages/ui",
-    "@trpc/client": "10.45.2",
-    "@trpc/server": "10.45.2",
+    "@trpc/client": "10.45.4",
+    "@trpc/server": "10.45.4",
     "better-sqlite3-multiple-ciphers": "^12.4.1",
     "electron-trpc": "0.7.1",
     "electron-updater": "^6.6.2",
@@ -60,7 +60,7 @@
     "chokidar": "^4.0.3",
     "electron": "^37.10.3",
     "electron-builder": "^26.8.1",
-    "esbuild": "0.21.5",
+    "esbuild": "0.28.2",
     "fkill": "^10.0.3",
     "node-abi": "^4.5.0",
     "node-gyp-build": "^4.8.4",
@@ -69,7 +69,7 @@
     "slugify": "1.6.6",
     "tree-kill": "^1.2.2",
     "undici": "^7.8.0",
-    "vitest": "^3.2.4"
+    "vitest": "4.1.12"
   },
   "optionalDependencies": {
     "dmg-license": "^1.0.11"
