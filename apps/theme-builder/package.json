@@ -18,18 +18,18 @@
     "@streetwriters/kysely": "^0.27.4",
     "@theme-ui/components": "^0.14.7",
     "@theme-ui/core": "^0.14.7",
-    "@trpc/client": "10.45.2",
+    "@trpc/client": "10.45.4",
     "@types/react-dom": "^18.3.0",
     "clipboard-polyfill": "^4.0.0",
     "dayjs": "1.11.13",
     "file-saver": "^2.0.5",
-    "katex": "^0.16.2",
+    "katex": "0.16.47",
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "react-modal": "3.16.3"
   },
   "devDependencies": {
-    "vite": "5.4.11"
+    "vite": "7.3.8"
   },
   "overrides": {
     "@theme-ui/components@>0": "0.14.7",
