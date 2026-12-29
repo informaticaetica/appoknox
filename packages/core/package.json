@@ -79,7 +79,7 @@
     "dom-serializer": "^2.0.0",
     "domhandler": "^5.0.3",
     "dompurify": "^3.3.3",
-    "domutils": "^3.1.0",
+    "domutils": "^4.1.0",
     "entities": "5.0.0",
     "fuzzyjs": "^5.0.1",
     "html-to-text": "^9.0.5",
