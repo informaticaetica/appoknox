@@ -79,7 +79,7 @@ export const AiDraftsDialog = DialogManager.register(function AiDraftsDialog(
     setDrafts((list) => list?.filter((d) => d.id !== draft.id));
   });
   const disconnect = (c: AiConnection) => run(async () => {
-    if (!(await ConfirmDialog.show({ title: `Scollegare ${c.name}?`, message: "Non potrà più lasciare bozze.",
+    if (!(await ConfirmDialog.show({ title: `Scollegare ${c.name}?`, message: "Non potrà più lasciare bozze né leggere le note condivise con lei.",
       positiveButtonText: "Scollega", negativeButtonText: "Annulla" }))) return;
     await db.appoSync.removeAiConnection(c.id);
     setConnections((list) => list.filter((x) => x.id !== c.id));

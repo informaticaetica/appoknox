@@ -47,12 +47,23 @@ Prima della rotazione il client scarica le modifiche disponibili e il server con
 
 Claude, ChatGPT, Grok e altri assistenti che accettano connettori MCP possono lasciare testi nella casella **Bozze IA**. L’indirizzo del connettore è `/api/ai/mcp` sul dominio dell’installazione. Per collegarne uno aprire **Bozze IA → Collega un’IA**, aggiungere l’indirizzo nell’assistente e scrivere nella pagina che si apre il codice mostrato dal diario. Il codice vale 10 minuti e una sola volta. La password non viene mai richiesta.
 
-- L’accesso è in sola scrittura. Il connettore espone il solo strumento `create_draft` e il suo token è rifiutato da tutte le altre API.
+- Per le bozze l’accesso è in sola scrittura, con lo strumento `create_draft`. Il token è rifiutato da tutte le altre API. Un’IA legge soltanto le note condivise con lei (vedi **Modifiche IA**).
 - Il testo arriva in chiaro al server, che lo cifra subito con la chiave pubblica dell’account e conserva soltanto la copia cifrata. Il nome dell’assistente e l’orario restano leggibili dal server.
 - **Approva** crea la nota nel quaderno aperto. **Rendi pubblica** è una scelta separata, con la propria conferma. **Scarta** elimina la bozza.
 - Ogni collegamento dura 180 giorni e si revoca da **IA collegate**. Limiti di 10 collegamenti, 50 bozze in attesa e 60 bozze all’ora per assistente.
 
 Il codice è in `servers/sync/src/ai-drafts.ts` e `apps/web/src/dialogs/ai-drafts-dialog.tsx`. La distribuzione richiede `/.well-known/*` in `_routes.json`. Le bozze in attesa non sono incluse nei backup D1.
+
+## Modifiche IA
+
+Con **Condividi con l’IA** nel menu di una nota, oppure dal pulsante **Modifiche IA**, il proprietario condivide una nota con una sola IA collegata. L’IA la legge e propone un testo nuovo. La nota cambia solo dopo il confronto e **Approva**.
+
+- La cifratura del quaderno non copre la nota condivisa: una copia leggibile di titolo e testo resta sul server per 7 giorni, o fino alla fine della condivisione, e arriva al fornitore dell’IA. Le altre note restano cifrate.
+- Gli strumenti sono `list_shared_notes`, `read_shared_note` e `propose_note_update`. Nessuno modifica le note. Le proposte sono conservate cifrate con la chiave pubblica dell’account.
+- All’approvazione il testo precedente entra nella cronologia della nota, che resta sul dispositivo e non si sincronizza, e la condivisione finisce. Se la nota è cambiata dopo la condivisione compare un avviso.
+- Per ora si condividono solo note di testo. Quelle con immagini, allegati, tabelle, colori, caselle da spuntare o collegamenti ad altre note sono rifiutate, perché la conversione in Markdown li perderebbe.
+
+È la prima estensione dell’app: codice in `apps/web/src/extensions` e `servers/sync/src/ai-shared.ts`.
 
 ## Backup dei quaderni
 

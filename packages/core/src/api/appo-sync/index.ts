@@ -149,6 +149,27 @@ export type AiConnection = {
   lastUsedAt: number | null;
 };
 
+/** A note one assistant can read, until the date given. */
+export type AiSharedNote = {
+  noteId: string;
+  title: string;
+  source: string;
+  expiresAt: number;
+};
+
+/** A new text proposed by an assistant for a shared note. */
+export type AiProposal = {
+  id: string;
+  noteId: string;
+  source: string;
+  /** Version of the note the assistant had read. */
+  version: string;
+  createdAt: number;
+  /** Missing when the proposal cannot be opened with this key. */
+  content?: string;
+  summary?: string;
+};
+
 export type AppoSyncOptions = {
   type: "full" | "fetch" | "send";
   force?: boolean;
@@ -1177,6 +1198,73 @@ export class AppoSync {
   async removeAiConnection(id: string) {
     const { token } = await this.requireState();
     await this.request("DELETE", `/ai/connections/${id}`, undefined, token);
+  }
+
+  /** Notes shared with assistants, and their proposals opened on this device. */
+  async listAiShared() {
+    const { token } = await this.requireState();
+    const { shared, proposals } = await this.request<{
+      shared: AiSharedNote[];
+      proposals: (AiProposal & { box: string })[];
+    }>("GET", "/ai/shared", undefined, token);
+    if (!proposals.length) return { shared, proposals: [] as AiProposal[] };
+    const pair = await this.ensureKeyPair();
+    return {
+      shared,
+      proposals: await Promise.all(
+        proposals.map(async ({ box, ...proposal }): Promise<AiProposal> => {
+          try {
+            const { content, summary } = JSON.parse(await openSealed(pair, box));
+            return {
+              ...proposal,
+              content: String(content),
+              summary: String(summary || "")
+            };
+          } catch (e) {
+            this.logger.error(e, "Could not open a proposal", {
+              id: proposal.id
+            });
+            return proposal;
+          }
+        })
+      )
+    };
+  }
+
+  /** Puts a readable copy of the note on the server for one assistant. */
+  async shareWithAi(
+    noteId: string,
+    note: {
+      title: string;
+      content: string;
+      version: string;
+      connectionId: string;
+    }
+  ) {
+    // Proposals are encrypted for this key pair, so it must exist first.
+    await this.ensureKeyPair();
+    const { token } = await this.requireState();
+    await this.request(
+      "POST",
+      `/ai/shared/${encodeURIComponent(noteId)}`,
+      note,
+      token
+    );
+  }
+
+  async stopSharingWithAi(noteId: string) {
+    const { token } = await this.requireState();
+    await this.request(
+      "DELETE",
+      `/ai/shared/${encodeURIComponent(noteId)}`,
+      undefined,
+      token
+    );
+  }
+
+  async removeAiProposal(id: string) {
+    const { token } = await this.requireState();
+    await this.request("DELETE", `/ai/proposals/${id}`, undefined, token);
   }
 
   /** One-time code that links an assistant to this account. */

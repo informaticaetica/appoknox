@@ -16,6 +16,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { handleAi } from "./ai-drafts";
+import { sharedNotes } from "./ai-shared";
 import { enroll } from "./enroll";
 import { activate, activationTarget } from "./activation";
 import * as alerts from "./alerts";
@@ -173,7 +174,7 @@ export async function handleApi(
     }
 
     if (path.startsWith("/api/ai/"))
-      return await handleAi(db, secret, request, url, path);
+      return await handleAi(db, secret, request, url, path, sharedNotes);
 
     if (path.startsWith("/api/auth/"))
       return await handleBetterAuth(db, request, path);

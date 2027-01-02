@@ -132,7 +132,7 @@ test("Bozze IA: collegamento, sola scrittura, cifratura e revoca", async () => {
     assert.equal((await rpc("initialize", { protocolVersion: "2025-06-18" })).result.protocolVersion, "2025-06-18");
     assert.equal((await call("/api/ai/mcp", { method: "POST", token, body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status, 202);
     assert.equal((await call("/api/ai/mcp", { token })).status, 405);
-    assert.deepEqual((await rpc("tools/list")).result.tools.map((t) => t.name), ["create_draft"]);
+    assert.deepEqual((await rpc("tools/list")).result.tools.map((t) => t.name), ["create_draft", "list_shared_notes", "read_shared_note", "propose_note_update"]);
     assert.ok((await rpc("nope")).error);
     const draft = (args) => rpc("tools/call", { name: "create_draft", arguments: args });
     assert.equal((await draft({ title: "", content: "x" })).result.isError, true);
@@ -150,6 +150,63 @@ test("Bozze IA: collegamento, sola scrittura, cifratura e revoca", async () => {
     assert.equal((await ok(200, "/api/ai/drafts", { token: marco })).drafts.length, 1);
     await ok(200, "/api/ai/drafts/" + drafts[0].id, { method: "DELETE", token: marco });
     assert.equal((await ok(200, "/api/ai/drafts", { token: marco })).drafts.length, 0);
+
+    // A note is readable only by the assistant it was shared with.
+    const tool = async (name, args = {}, t = token) => {
+      const { result } = await ok(200, "/api/ai/mcp", { method: "POST", token: t,
+        body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } });
+      return { error: result.isError, text: result.content[0].text };
+    };
+    const key = marco, mine = (await ok(200, "/api/ai/connections", { token: key })).connections;
+    sql.prepare(`INSERT INTO ai_connections (id, user_id, token_hash, name, created_at, expires_at) VALUES (?, ?, ?, 'Altra', 1, ?)`)
+      .run("b".repeat(24), ids.marco, createHash("sha256").update("appoai_" + "x".repeat(43)).digest("base64"), Date.now() + 1e6);
+    const other = "appoai_" + "x".repeat(43);
+    const v1 = "v".repeat(43), v2 = "w".repeat(43);
+    const copy = { title: "Piano", content: "Testo di prima", version: v1, connectionId: mine[0].id };
+    assert.match((await tool("list_shared_notes")).text, /No notes/);
+    await ok(401, "/api/ai/shared/nota1", { method: "POST", token, body: copy });
+    await ok(401, "/api/ai/shared", { token });
+    await ok(404, "/api/ai/shared/nota1", { method: "POST", token: sessions.other, body: copy });
+    await ok(404, "/api/ai/shared/nota1", { method: "POST", token: key, body: { ...copy, connectionId: "c".repeat(24) } });
+    await ok(201, "/api/ai/shared/nota1", { method: "POST", token: key, body: copy });
+    assert.equal(JSON.parse((await tool("list_shared_notes")).text).notes[0].id, "nota1");
+    assert.equal(JSON.parse((await tool("read_shared_note", { id: "nota1" })).text).content, "Testo di prima");
+    for (const [name, args] of [["read_shared_note", { id: "nota1" }], ["propose_note_update", { id: "nota1", version: v1, content: "x" }]])
+      assert.equal((await tool(name, args, other)).error, true);
+    assert.match((await tool("list_shared_notes", {}, other)).text, /No notes/);
+
+    // A proposal is sealed, needs the version that was read, and replaces the older one.
+    assert.equal((await tool("propose_note_update", { id: "nota1", version: v2, content: "nuovo" })).error, true);
+    assert.equal((await tool("propose_note_update", { id: "nota1", version: v1, content: "Testo di prima" })).error, true);
+    assert.equal((await tool("propose_note_update", { id: "nota1", version: v1, content: "riservato uno" })).error, false);
+    assert.equal((await tool("propose_note_update", { id: "nota1", version: v1, content: "riservato due" })).error, false);
+    const state = await ok(200, "/api/ai/shared", { token: key });
+    assert.equal(state.proposals.length, 1);
+    assert.equal(state.proposals[0].version, v1);
+    assert.ok(!JSON.stringify(state).includes("riservato") && !JSON.stringify(state).includes("Testo di prima"));
+    await ok(401, "/api/ai/proposals/" + state.proposals[0].id, { method: "DELETE", token });
+    assert.deepEqual(JSON.parse(await keys.openSealed(pairs.marco, state.proposals[0].box)),
+      { title: "Piano", content: "riservato due", summary: "" });
+    const theirs = await ok(200, "/api/ai/shared", { token: sessions.other });
+    assert.deepEqual([theirs.shared.length, theirs.proposals.length], [0, 0]);
+    await ok(200, "/api/ai/proposals/" + state.proposals[0].id, { method: "DELETE", token: sessions.other });
+    assert.equal((await ok(200, "/api/ai/shared", { token: key })).proposals.length, 1);
+    await ok(200, "/api/ai/proposals/" + state.proposals[0].id, { method: "DELETE", token: key });
+
+    // Sharing ends when the owner stops it, when it expires and with the connection.
+    await ok(200, "/api/ai/shared/nota1", { method: "DELETE", token: key });
+    assert.equal((await tool("read_shared_note", { id: "nota1" })).error, true);
+    await ok(201, "/api/ai/shared/nota1", { method: "POST", token: key, body: copy });
+    sql.prepare(`UPDATE ai_shared SET expires_at = 1`).run();
+    assert.equal((await tool("read_shared_note", { id: "nota1" })).error, true);
+    assert.equal((await ok(200, "/api/ai/shared", { token: key })).shared.length, 0);
+    assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM ai_shared`).get().n, 0);
+    await ok(201, "/api/ai/shared/nota1", { method: "POST", token: key, body: { ...copy, connectionId: "b".repeat(24) } });
+    await ok(200, "/api/ai/connections/" + "b".repeat(24), { method: "DELETE", token: key });
+    assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM ai_shared`).get().n, 0);
+    await ok(201, "/api/ai/shared/nota1", { method: "POST", token: key, body: copy });
+    await tool("propose_note_update", { id: "nota1", version: v1, content: "ultima" });
+
 
     // Limits: 50 waiting drafts, then the assistant is told to stop.
     for (let i = 0; i < 50; i++) assert.equal((await draft({ title: "n" + i, content: "x" })).result.isError, false);
@@ -171,5 +228,7 @@ test("Bozze IA: collegamento, sola scrittura, cifratura e revoca", async () => {
     assert.equal(last.status, 429);
     sql.prepare("DELETE FROM users WHERE id=?").run(ids.marco);
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM ai_drafts").get().n, 0);
+    for (const table of ["ai_shared", "ai_proposals"])
+      assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0);
   } finally { sql.close(); await rm(dir, { recursive: true, force: true }); }
 });

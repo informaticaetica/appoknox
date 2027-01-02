@@ -41,6 +41,7 @@ import { JournalsDialog } from "../../dialogs/journals-dialog";
 import { ShareJournalDialog } from "../../dialogs/share-journal-dialog";
 import { showActiveNotePublication } from "../../dialogs/public-note-dialog";
 import { AiDraftsDialog } from "../../dialogs/ai-drafts-dialog";
+import { extensionBarActions } from "../../extensions";
 import { SettingsDialog } from "../../dialogs/settings";
 import Dialog from "../dialog";
 import { NoteTree } from "../../views/note-tree";
@@ -159,6 +160,9 @@ export function JournalBar() {
             {online && username && !owner && !sessionExpired && <Button variant="secondary" onClick={() => {
               setMobilePanel(undefined); setTimeout(() => void AiDraftsDialog.show({}), 0);
             }}>Bozze IA</Button>}
+            {extensionBarActions().map((action) => <Button key={action.id} variant="secondary" onClick={() => {
+              setMobilePanel(undefined); setTimeout(() => void action.run(), 0);
+            }}>{action.label}</Button>)}
             <Button variant="secondary" onClick={() => { setMobilePanel(undefined); setBackup("backup"); }}>
               <Download size={16} /> Scarica backup
             </Button>
@@ -441,6 +445,11 @@ export function JournalBar() {
               Bozze IA
             </Button>
           )}
+          {!isMobile && extensionBarActions().map((action) => (
+            <Button key={action.id} variant="secondary" title={action.title} onClick={() => void action.run()}>
+              {action.label}
+            </Button>
+          ))}
           {isMobile ? <Button variant="secondary" aria-label="Altre azioni del quaderno"
             onClick={() => setMobilePanel("actions")}>Altro</Button> : <>
           <Button

@@ -34,9 +34,9 @@ const PAIR_TTL = 10 * MINUTE;
 const CODE_TTL = 5 * MINUTE;
 const TOKEN_TTL = 180 * 24 * 60 * MINUTE;
 const MAX_CONNECTIONS = 10;
-const MAX_PENDING = 50;
-const MAX_TITLE = 300;
-const MAX_CONTENT = 100000;
+export const MAX_PENDING = 50;
+export const MAX_TITLE = 300;
+export const MAX_CONTENT = 100000;
 const DRAFTS_PER_HOUR = { max: 60, window: 60 * MINUTE };
 const PAIR_ATTEMPTS = { max: 10, window: 15 * MINUTE };
 const REGISTRATIONS = { max: 30, window: 60 * MINUTE };
@@ -68,12 +68,25 @@ export const AI_SCHEMA = [
 
 const urlSafe = (s: string) => s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const randomToken = () => urlSafe(randomBase64(32));
-const hexId = () =>
+export const hexId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 const cleanName = (value: unknown) =>
   (typeof value === "string" ? value.replace(/\p{Cc}/gu, " ").trim().slice(0, 60) : "") || "IA";
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** More tools for the same connector, kept in a file of their own. */
+export type AiExtension = {
+  schema: string[];
+  tools: { name: string }[];
+  /** HTML for the page where the owner connects an assistant. */
+  consent: string;
+  /** Undefined when the tool is not one of its own. */
+  call(db: D1Database, connection: Connection, name: string, args: Record<string, unknown>):
+    Promise<{ text?: string; error?: string } | undefined>;
+  /** Undefined when the request is not one of its own. */
+  handle(db: D1Database, request: Request, path: string): Promise<Response | undefined>;
+};
 
 /* ------------------------- The owner's side (app) ------------------------- */
 
@@ -224,13 +237,14 @@ button{margin-top:16px;width:100%;padding:12px;font:inherit;font-weight:600;colo
   });
 }
 
-function consentPage(r: AuthRequest, error = "", status = 200) {
+function consentPage(r: AuthRequest, extension?: AiExtension, error = "", status = 200) {
   const fields: Record<string, string> = {
     response_type: "code", client_id: r.clientId, redirect_uri: r.redirectUri,
     code_challenge: r.challenge, code_challenge_method: "S256", state: r.state, resource: r.resource
   };
   return page(`<h1>Collegare ${escapeHtml(r.name)}?</h1>
-<p>Potrà soltanto <strong>lasciare bozze</strong> da approvare. Non potrà leggere, modificare o pubblicare le tue note.</p>
+<p>Potrà soltanto <strong>lasciare bozze</strong> da approvare. Non potrà ${extension ? "" : "leggere, "}modificare o pubblicare le tue note.</p>
+${extension ? extension.consent : ""}
 <p>Indirizzo di ritorno: <strong>${escapeHtml(new URL(r.redirectUri).host)}</strong>. Continua solo se hai avviato tu il collegamento.</p>
 ${error ? `<p class="e" role="alert">${escapeHtml(error)}</p>` : ""}
 <form method="post" action="/api/ai/authorize">${Object.entries(fields).map(([k, v]) =>
@@ -240,9 +254,9 @@ ${error ? `<p class="e" role="alert">${escapeHtml(error)}</p>` : ""}
 <button>Collega</button></form>`, status, r.redirectUri);
 }
 
-async function authorize(db: D1Database, secret: string, request: Request, url: URL) {
+async function authorize(db: D1Database, secret: string, request: Request, url: URL, extension?: AiExtension) {
   try {
-    if (request.method === "GET") return consentPage(await authRequest(db, url, url.searchParams));
+    if (request.method === "GET") return consentPage(await authRequest(db, url, url.searchParams), extension);
     const text = await request.text();
     if (text.length > 16384) throw new HttpError(413, "too_large", "Richiesta troppo grande.");
     const form = new URLSearchParams(text);
@@ -256,7 +270,7 @@ async function authorize(db: D1Database, secret: string, request: Request, url: 
       .bind(await hmac(secret, "ai-pair:" + typed), t).all<{ user_id: number }>()).results[0];
     if (!pair) {
       await recordAttempt(db, limitKey);
-      return consentPage(r, "Codice errato o scaduto. Creane uno nuovo in Appojournal.", 400);
+      return consentPage(r, extension, "Codice errato o scaduto. Creane uno nuovo in Appojournal.", 400);
     }
     const code = randomToken();
     await db.batch([
@@ -347,19 +361,25 @@ const TOOL = {
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 };
 
-type Connection = { id: string; user_id: number; name: string; public_key: string | null };
+export type Connection = { id: string; user_id: number; name: string; public_key: string | null };
+
+/** Counts one more text from this assistant, or says why it has to wait. */
+export async function allowDraft(db: D1Database, connection: Connection) {
+  if (!connection.public_key) return "The account is not ready to receive drafts.";
+  const limitKey = "ai-draft:" + connection.id;
+  try { await checkLimit(db, limitKey, DRAFTS_PER_HOUR); }
+  catch { return "Too many drafts in the last hour. Try again later."; }
+  await recordAttempt(db, limitKey);
+}
 
 async function createDraft(db: D1Database, connection: Connection, args: Record<string, unknown>) {
   const title = typeof args.title === "string" ? args.title.trim() : "";
   const content = typeof args.content === "string" ? args.content.trim() : "";
   if (!title || title.length > MAX_TITLE) return `The title must have 1 to ${MAX_TITLE} characters.`;
   if (!content || content.length > MAX_CONTENT) return `The content must have 1 to ${MAX_CONTENT} characters.`;
-  if (!connection.public_key) return "The account is not ready to receive drafts.";
-  const limitKey = "ai-draft:" + connection.id;
-  try { await checkLimit(db, limitKey, DRAFTS_PER_HOUR); }
-  catch { return "Too many drafts in the last hour. Try again later."; }
-  await recordAttempt(db, limitKey);
-  const box = await sealTo(connection.public_key, JSON.stringify({ title, content }));
+  const refused = await allowDraft(db, connection);
+  if (refused) return refused;
+  const box = await sealTo(connection.public_key!, JSON.stringify({ title, content }));
   const added = await db.prepare(`INSERT INTO ai_drafts (id, user_id, source, box, created_at)
     SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM ai_drafts WHERE user_id = ?) < ?`)
     .bind(hexId(), connection.user_id, connection.name, box, now(), connection.user_id, MAX_PENDING).run();
@@ -367,7 +387,7 @@ async function createDraft(db: D1Database, connection: Connection, args: Record<
     : `The inbox already holds ${MAX_PENDING} drafts. The user must review some of them first.`;
 }
 
-async function mcp(db: D1Database, request: Request, url: URL) {
+async function mcp(db: D1Database, request: Request, url: URL, extension?: AiExtension) {
   const token = /^Bearer (appoai_[A-Za-z0-9_-]{43})$/.exec(request.headers.get("Authorization") || "")?.[1];
   const connection = token ? await db.prepare(`SELECT c.id, c.user_id, c.name, u.public_key FROM ai_connections c
     JOIN users u ON u.id = c.user_id WHERE c.token_hash = ? AND c.expires_at > ? AND u.access_state = 'active'`)
@@ -400,11 +420,17 @@ async function mcp(db: D1Database, request: Request, url: URL) {
         serverInfo: { name: "appojournal-bozze", title: "Appojournal · Bozze IA", version: "1.0.0" }
       });
     case "ping": return reply({});
-    case "tools/list": return reply({ tools: [TOOL] });
+    case "tools/list": return reply({ tools: [TOOL, ...(extension?.tools || [])] });
     case "tools/call": {
-      if (params.name !== TOOL.name) return fail(-32602, "Unknown tool");
+      const extra = extension?.tools.some((tool) => tool.name === params.name);
+      if (params.name !== TOOL.name && !extra) return fail(-32602, "Unknown tool");
       await db.prepare(`UPDATE ai_connections SET last_used_at = ? WHERE id = ?`).bind(now(), connection.id).run();
-      const error = await createDraft(db, connection, (params.arguments || {}) as Record<string, unknown>);
+      const args = (params.arguments || {}) as Record<string, unknown>;
+      if (extra) {
+        const result = await extension!.call(db, connection, params.name as string, args);
+        return reply({ content: [{ type: "text", text: result?.error || result?.text || "" }], isError: !!result?.error });
+      }
+      const error = await createDraft(db, connection, args);
       return reply({
         content: [{ type: "text", text: error ||
           "Draft left in the Appojournal inbox. It is not a note and not public until the user approves it in the app." }],
@@ -416,12 +442,12 @@ async function mcp(db: D1Database, request: Request, url: URL) {
 }
 
 /** Handles every request under /api/ai/. */
-export async function handleAi(db: D1Database, secret: string, request: Request, url: URL, path: string) {
-  if (path === MCP_PATH) return mcp(db, request, url);
+export async function handleAi(db: D1Database, secret: string, request: Request, url: URL, path: string, extension?: AiExtension) {
+  if (path === MCP_PATH) return mcp(db, request, url, extension);
   switch (`${request.method} ${path}`) {
     case "POST /api/ai/register": return registerClient(db, secret, request);
     case "GET /api/ai/authorize":
-    case "POST /api/ai/authorize": return authorize(db, secret, request, url);
+    case "POST /api/ai/authorize": return authorize(db, secret, request, url, extension);
     case "POST /api/ai/token": return exchangeCode(db, request);
     case "POST /api/ai/pairing": return newPairingCode(db, secret, request);
     case "GET /api/ai/connections": return listConnections(db, request);
@@ -430,5 +456,7 @@ export async function handleAi(db: D1Database, secret: string, request: Request,
   const item = /^\/api\/ai\/(connections|drafts)\/([0-9a-f]{24})$/.exec(path);
   if (item && request.method === "DELETE")
     return removeOwned(db, request, item[1] === "drafts" ? "ai_drafts" : "ai_connections", item[2]);
+  const handled = await extension?.handle(db, request, path);
+  if (handled) return handled;
   throw new HttpError(404, "not_found");
 }
