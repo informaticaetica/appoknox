@@ -4,6 +4,7 @@ import { init } from "./src/db";
 import { initBetterAuth } from "./src/better-auth";
 import { errorResponse, sha256 } from "./src/util";
 import { handleApi } from "./src/index";
+import { aiMetadata } from "./src/ai-drafts";
 import { publicJournalPage } from "./src/public-journals";
 import type { Env } from "./src/types";
 type Bindings = Env & { ASSETS: { fetch(r: Request): Promise<Response> } };
@@ -29,6 +30,10 @@ const router = {
         await init(env.DB);
         return await publicJournalPage(env.DB!, url.pathname.slice(3), request.method === "HEAD");
       } catch (e) { return errorResponse(e); }
+    }
+    if (url.pathname.startsWith("/.well-known/")) {
+      const metadata = request.method === "GET" ? aiMetadata(url) : undefined;
+      return metadata || env.ASSETS.fetch(request);
     }
     if (!url.pathname.startsWith("/api/")) {
       if (/^\/hq\/?$/.test(url.pathname)) {

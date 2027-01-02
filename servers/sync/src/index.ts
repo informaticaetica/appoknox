@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { handleAi } from "./ai-drafts";
 import { enroll } from "./enroll";
 import { activate, activationTarget } from "./activation";
 import * as alerts from "./alerts";
@@ -170,6 +171,9 @@ export async function handleApi(
       case "GET /api/spaces":
         return await spaces.list(db, request);
     }
+
+    if (path.startsWith("/api/ai/"))
+      return await handleAi(db, secret, request, url, path);
 
     if (path.startsWith("/api/auth/"))
       return await handleBetterAuth(db, request, path);

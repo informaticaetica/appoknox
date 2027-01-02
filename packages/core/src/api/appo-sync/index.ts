@@ -131,6 +131,24 @@ type SpaceRow = {
 
 const contentKey = (state: AppoSyncState) => state.journalKey ?? state.dataKey;
 
+export type AiDraft = {
+  id: string;
+  /** Name of the assistant that left it. */
+  source: string;
+  createdAt: number;
+  /** Missing when the draft cannot be opened with this account's key. */
+  title?: string;
+  content?: string;
+};
+
+export type AiConnection = {
+  id: string;
+  name: string;
+  createdAt: number;
+  expiresAt: number;
+  lastUsedAt: number | null;
+};
+
 export type AppoSyncOptions = {
   type: "full" | "fetch" | "send";
   force?: boolean;
@@ -1110,6 +1128,69 @@ export class AppoSync {
       epoch: share.epoch,
       role: share.role
     };
+  }
+
+  /* ---------------------------- Bozze IA ---------------------------- */
+
+  /** The address to give an assistant as a custom (MCP) connector. */
+  get aiConnectorUrl() {
+    return new URL(this.baseUrl + "/ai/mcp", globalThis.location?.href).href;
+  }
+
+  /** Drafts left by assistants, opened on this device. */
+  async listAiDrafts(): Promise<AiDraft[]> {
+    const state = await this.requireState();
+    const { drafts } = await this.request<{
+      drafts: { id: string; source: string; box: string; createdAt: number }[];
+    }>("GET", "/ai/drafts", undefined, state.token);
+    if (!drafts.length) return [];
+    const pair = await this.ensureKeyPair();
+    return Promise.all(
+      drafts.map(async ({ box, ...draft }) => {
+        try {
+          const { title, content } = JSON.parse(await openSealed(pair, box));
+          return { ...draft, title: String(title), content: String(content) };
+        } catch (e) {
+          this.logger.error(e, "Could not open a draft", { id: draft.id });
+          return draft;
+        }
+      })
+    );
+  }
+
+  async removeAiDraft(id: string) {
+    const { token } = await this.requireState();
+    await this.request("DELETE", `/ai/drafts/${id}`, undefined, token);
+  }
+
+  async listAiConnections(): Promise<AiConnection[]> {
+    const { token } = await this.requireState();
+    const result = await this.request<{ connections: AiConnection[] }>(
+      "GET",
+      "/ai/connections",
+      undefined,
+      token
+    );
+    return result.connections;
+  }
+
+  async removeAiConnection(id: string) {
+    const { token } = await this.requireState();
+    await this.request("DELETE", `/ai/connections/${id}`, undefined, token);
+  }
+
+  /** One-time code that links an assistant to this account. */
+  async createAiPairingCode() {
+    // Drafts are encrypted for this key pair, so it must exist first.
+    await this.ensureKeyPair();
+    const { token } = await this.requireState();
+    const result = await this.request<{ code: string }>(
+      "POST",
+      "/ai/pairing",
+      undefined,
+      token
+    );
+    return result.code;
   }
 
   /** Finds an account to invite, with its security code. */

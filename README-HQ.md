@@ -43,6 +43,17 @@ I quaderni online possono essere condivisi con account autorizzati in lettura o 
 
 Prima della rotazione il client scarica le modifiche disponibili e il server controlla il punto di sincronizzazione. La ricifratura e il successivo caricamento richiedono una connessione stabile. Conservare un backup del quaderno prima della rotazione, che non è un’operazione atomica.
 
+## Bozze IA e connettore MCP
+
+Claude, ChatGPT, Grok e altri assistenti che accettano connettori MCP possono lasciare testi nella casella **Bozze IA**. L’indirizzo del connettore è `/api/ai/mcp` sul dominio dell’installazione. Per collegarne uno aprire **Bozze IA → Collega un’IA**, aggiungere l’indirizzo nell’assistente e scrivere nella pagina che si apre il codice mostrato dal diario. Il codice vale 10 minuti e una sola volta. La password non viene mai richiesta.
+
+- L’accesso è in sola scrittura. Il connettore espone il solo strumento `create_draft` e il suo token è rifiutato da tutte le altre API.
+- Il testo arriva in chiaro al server, che lo cifra subito con la chiave pubblica dell’account e conserva soltanto la copia cifrata. Il nome dell’assistente e l’orario restano leggibili dal server.
+- **Approva** crea la nota nel quaderno aperto. **Rendi pubblica** è una scelta separata, con la propria conferma. **Scarta** elimina la bozza.
+- Ogni collegamento dura 180 giorni e si revoca da **IA collegate**. Limiti di 10 collegamenti, 50 bozze in attesa e 60 bozze all’ora per assistente.
+
+Il codice è in `servers/sync/src/ai-drafts.ts` e `apps/web/src/dialogs/ai-drafts-dialog.tsx`. La distribuzione richiede `/.well-known/*` in `_routes.json`. Le bozze in attesa non sono incluse nei backup D1.
+
 ## Backup dei quaderni
 
 Dal diario si può esportare il quaderno corrente o un ramo e importare un backup. L’importazione dal comando generale crea un nuovo quaderno. Dal gestore dell’albero si può importare in una nuova cartella del quaderno corrente. Controllare la destinazione prima di importare.
