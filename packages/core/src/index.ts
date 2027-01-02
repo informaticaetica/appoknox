@@ -49,6 +49,8 @@ export type {
   SharedJournal,
   JournalMember,
   AiDraft,
+  AiProposal,
+  AiSharedNote,
   AiConnection
 } from "./api/appo-sync/index.js";
 export { textBeforeMerge } from "./api/appo-sync/merger.js";

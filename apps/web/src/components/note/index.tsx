@@ -40,6 +40,7 @@ import { MenuItem } from "@notesnook/ui";
 import { Flex, Text } from "@theme-ui/components";
 import React from "react";
 import { db } from "../../common/db";
+import { extensionNoteMenuItems } from "../../extensions";
 import { exportNote, exportNotes } from "../../common/export";
 import { Multiselect } from "../../common/multi-select";
 import Vault from "../../common/vault";
@@ -627,6 +628,7 @@ export const noteMenuItems: (
       },
       multiSelect: true
     },
+    ...extensionNoteMenuItems(note),
     { key: "sep3", type: "separator" },
     note.expiryDate?.value
       ? {
