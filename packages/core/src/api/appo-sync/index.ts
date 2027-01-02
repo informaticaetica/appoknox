@@ -32,6 +32,7 @@ import {
 } from "../../common.js";
 import { logger } from "../../logger.js";
 import { AppoMerger } from "./merger.js";
+import { openDrafts } from "../ai-mailbox/index.js";
 import { textHash } from "../../utils/html-merge.js";
 import { mergeRemoteItems } from "../sync/index.js";
 import { AutoSync } from "../sync/auto-sync.js";
@@ -1133,7 +1134,7 @@ export class AppoSync {
   /* ---------------------------- Bozze IA ---------------------------- */
 
   /** The address to give an assistant as a custom (MCP) connector. */
-  get aiConnectorUrl() {
+  async getConnectorUrl() {
     return new URL(this.baseUrl + "/ai/mcp", globalThis.location?.href).href;
   }
 
@@ -1145,16 +1146,8 @@ export class AppoSync {
     }>("GET", "/ai/drafts", undefined, state.token);
     if (!drafts.length) return [];
     const pair = await this.ensureKeyPair();
-    return Promise.all(
-      drafts.map(async ({ box, ...draft }) => {
-        try {
-          const { title, content } = JSON.parse(await openSealed(pair, box));
-          return { ...draft, title: String(title), content: String(content) };
-        } catch (e) {
-          this.logger.error(e, "Could not open a draft", { id: draft.id });
-          return draft;
-        }
-      })
+    return openDrafts(pair, drafts, (e, id) =>
+      this.logger.error(e, "Could not open a draft", { id })
     );
   }
 

@@ -24,6 +24,7 @@ import { Notebooks } from "../collections/notebooks.js";
 import Trash from "../collections/trash.js";
 import Sync, { SyncOptions } from "./sync/index.js";
 import { AppoSync } from "./appo-sync/index.js";
+import { AiMailbox } from "./ai-mailbox/index.js";
 import { Tags } from "../collections/tags.js";
 import { Colors } from "../collections/colors.js";
 import Vault from "./vault.js";
@@ -295,6 +296,7 @@ class Database {
   syncer = new Sync(this);
   /** Optional end-to-end encrypted online sync (Appojournal server). */
   appoSync = new AppoSync(this);
+  aiMailbox = new AiMailbox(this);
   vault = new Vault(this);
   lookup = new Lookup(this);
   backup = new Backup(this);

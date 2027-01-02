@@ -1,4 +1,5 @@
 import { authenticate } from "./auth";
+import { notePageHtml } from "./note-page";
 import { spaceId } from "./spaces";
 import { D1Database } from "./types";
 import { HttpError, ITEM_ID_RE, json, randomBase64, readJson, sha256 } from "./util";
@@ -65,11 +66,6 @@ export async function unpublishNote(db: D1Database, request: Request, space: str
   return json({ ok: true });
 }
 
-function escape(text: string) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
 export async function publicNotePage(db: D1Database, name: string, head: boolean, headers: Record<string, string>) {
   const oldToken = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)?([A-Za-z0-9_-]{32})$/.exec(name)?.[1];
   if (oldToken) {
@@ -87,13 +83,6 @@ export async function publicNotePage(db: D1Database, name: string, head: boolean
       WHERE a.name = ? AND u.access_state = 'active'`).bind(name).first<{ public_name: string }>();
     return alias ? new Response(null, { status: 302, headers: { ...headers, Location: "/p/" + alias.public_name } }) : null;
   }
-  const title = escape(row.title || "Nota");
-  const html = '<!doctype html><html lang="it"><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + " · Appojournal</title>" +
-    '<style>body{margin:0;background:#eef3f8;color:#17324d;font:18px/1.65 system-ui,sans-serif}' +
-    'main{max-width:760px;margin:auto;padding:20px;overflow-wrap:anywhere}header{font-weight:700;color:#24557d}' +
-    'h1{font-size:clamp(28px,6vw,48px);line-height:1.2}.text{white-space:pre-wrap}</style></head><body><main>' +
-    '<header>Appojournal · Nota pubblica in sola lettura</header><article><h1>' + title +
-    '</h1><div class="text">' + escape(row.text) + '</div></article></main></body></html>';
+  const html = notePageHtml(row.title, row.text);
   return new Response(head ? null : html, { headers });
 }

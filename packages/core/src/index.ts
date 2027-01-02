@@ -51,6 +51,7 @@ export type {
   AiDraft,
   AiConnection
 } from "./api/appo-sync/index.js";
+export { AiMailboxError } from "./api/ai-mailbox/index.js";
 export { textBeforeMerge } from "./api/appo-sync/merger.js";
 export { sanitizeTag } from "./collections/tags.js";
 export { default as DataURL } from "./utils/dataurl.js";

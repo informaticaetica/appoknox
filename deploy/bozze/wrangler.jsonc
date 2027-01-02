@@ -1,0 +1,14 @@
+{
+  "name": "appojournal-bozze",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "appojournal-bozze",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

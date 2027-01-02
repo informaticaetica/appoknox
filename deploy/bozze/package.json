@@ -1,0 +1,16 @@
+{
+  "name": "appojournal-bozze",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": {
+    "bindings": {
+      "CODICE_ATTIVAZIONE": {
+        "description": "Scegli un codice di almeno 12 caratteri. Lo scriverai una volta in Appojournal."
+      },
+      "DB": { "description": "Bozze cifrate in attesa e note rese pubbliche." }
+    }
+  }
+}
