@@ -30,5 +30,14 @@ const version = (await readFile(join(root, "apps/web/src/common/appo-version.ts"
   .match(/APPO_VERSION = "([\d.]+)"/)[1];
 await writeFile(join(out, ".htaccess"), (await readFile(join(root, "deploy/local/htaccess"), "utf8"))
   .replace("__VERSION__", version).replace("__MAILBOX__", mailbox && " " + mailbox));
+// The local edition has no service worker. This one replaces and removes the
+// worker of an HQ edition uploaded before to the same address.
+await writeFile(join(out, "service-worker.js"), `self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil((async () => {
+  for (const name of await caches.keys())
+    if (name.startsWith("notesnook") || name.startsWith("workbox")) await caches.delete(name);
+  await self.registration.unregister();
+})()));
+`);
 await copyFile(join(root, "LICENSE"), join(out, "LICENSE.txt"));
 console.log("Edizione locale " + version + " pronta in " + out);
