@@ -73,7 +73,9 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
   }, [isLocked, _lockAfter]);
 
   const [localAccess, setLocalAccess] = useState(
-    () => sessionStorage.getItem("appojournal.localSwitch") === "1"
+    () =>
+      !ONLINE_JOURNALS_ENABLED ||
+      sessionStorage.getItem("appojournal.localSwitch") === "1"
   );
   const [error, setError] = useState<string>();
   const [isUnlocking, setIsUnlocking] = useState(false);
@@ -305,15 +307,17 @@ export default function AppLock(props: PropsWithChildren<unknown>) {
           </Flex>
         )}
         {error && <ErrorText error={error} />}
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setLocalAccess(false);
-            setError(undefined);
-          }}
-        >
-          Torna all’accesso online
-        </Button>
+        {ONLINE_JOURNALS_ENABLED && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setLocalAccess(false);
+              setError(undefined);
+            }}
+          >
+            Torna all’accesso online
+          </Button>
+        )}
         <VersionInfo />
       </Flex>
     );
