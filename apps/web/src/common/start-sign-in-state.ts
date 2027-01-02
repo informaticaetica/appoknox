@@ -61,6 +61,16 @@ export function hasStartSignIn() {
   return !!pending;
 }
 
+/** Whether the site still has a temporary password for the admin's first access. */
+export async function hasTemporaryAdminPassword() {
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    return res.ok && ((await res.json()) as { firstAccess?: boolean }).firstAccess === true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Asks the server whether this is the admin's first access with the
  * temporary password. Returns the setup token, or undefined.

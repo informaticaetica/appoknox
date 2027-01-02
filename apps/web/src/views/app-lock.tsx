@@ -53,6 +53,7 @@ import {
 import { DialogManager } from "../common/dialog-manager";
 import {
   checkFirstAccess,
+  hasTemporaryAdminPassword,
   setStartSignIn,
   takeStartSignIn,
   requestLocalAccess
@@ -394,6 +395,10 @@ function StartSignIn({
   const authenticated = useRef<AppoSyncState>();
   const [deviceStep, setDeviceStep] = useState(false);
   const [adminSetup, setAdminSetup] = useState(false);
+  const [firstAccess, setFirstAccess] = useState(false);
+  useEffect(() => {
+    void hasTemporaryAdminPassword().then(setFirstAccess);
+  }, []);
   useEffect(
     () => () => {
       if (authenticated.current)
@@ -661,6 +666,17 @@ function StartSignIn({
               }}
             >
               Password dimenticata?
+            </Button>
+          )}
+          {firstAccess && !adminSetup && !credentials && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setError(undefined);
+                setAdminSetup(true);
+              }}
+            >
+              Primo accesso amministratore
             </Button>
           )}
         </>

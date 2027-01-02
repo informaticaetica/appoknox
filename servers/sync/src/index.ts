@@ -59,6 +59,8 @@ export async function handleApi(
         verifyEmail: verify.verificationEnabled(env),
         admin: env.FIRST_USER_ADMIN === "true" || admin.adminEmails(env).length > 0,
         firstUserAdmin: env.FIRST_USER_ADMIN === "true",
+        firstAccess: env.FIRST_USER_ADMIN !== "true" && !!env.ADMIN_EMAIL &&
+          !!(env.ADMIN_TEMP_PASSWORD || env.HQ_SETUP_HASH),
         mail: verify.verificationEnabled(env)
       });
 
