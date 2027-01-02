@@ -25,7 +25,7 @@ Progetto di produzione digireale-hq, pubblicazione diretta. Il progetto appojour
 - Per aggiornamenti ricompilare il frontend come da README e generare _worker.js con node_modules/.bin/esbuild servers/sync/pages-hq.ts --bundle --format=esm --platform=browser --outfile=apps/web/build/_worker.js. Mantenere _headers e _routes.json nella radice di distribuzione. Il contenuto di _routes.json è riportato sotto. Escludere le mappe di origine, le credenziali e ogni altro file locale. Pubblicare il contenuto della cartella build come ZIP in produzione nel solo progetto digireale-hq.
 
 ```json
-{"version":1,"include":["/api/*","/hq","/hq/"],"exclude":[]}
+{"version":1,"include":["/","/api/*","/hq","/hq/","/p/*","/.well-known/*"],"exclude":[]}
 ```
 
 ## DNS

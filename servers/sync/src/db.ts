@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import { D1Database } from "./types";
 import { HttpError, randomBase64 } from "./util";
 import { ensureBackupSchema } from "./backup-schema";
+import { AI_SCHEMA } from "./ai-drafts";
 
 // The schema is created on first use, so a new D1 database needs no
 // manual migration step. Every statement is idempotent.
@@ -133,7 +134,7 @@ export function init(db: D1Database | undefined): Promise<string> {
     );
   if (!ready) {
     ready = (async () => {
-      await db.batch(SCHEMA.map((s) => db.prepare(s)));
+      await db.batch([...SCHEMA, ...AI_SCHEMA].map((s) => db.prepare(s)));
       await migrate(db);
       await ensureBackupSchema(db);
       await db

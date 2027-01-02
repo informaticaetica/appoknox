@@ -40,6 +40,7 @@ import { useStore as useAppStore } from "../../stores/app-store";
 import { JournalsDialog } from "../../dialogs/journals-dialog";
 import { ShareJournalDialog } from "../../dialogs/share-journal-dialog";
 import { showActiveNotePublication } from "../../dialogs/public-note-dialog";
+import { AiDraftsDialog } from "../../dialogs/ai-drafts-dialog";
 import { SettingsDialog } from "../../dialogs/settings";
 import Dialog from "../dialog";
 import { NoteTree } from "../../views/note-tree";
@@ -155,6 +156,9 @@ export function JournalBar() {
             {online && username && !owner && <Button variant="secondary" onClick={() => {
               setMobilePanel(undefined); setTimeout(() => void showActiveNotePublication(), 0);
             }}>Pubblica la nota aperta</Button>}
+            {online && username && !owner && !sessionExpired && <Button variant="secondary" onClick={() => {
+              setMobilePanel(undefined); setTimeout(() => void AiDraftsDialog.show({}), 0);
+            }}>Bozze IA</Button>}
             <Button variant="secondary" onClick={() => { setMobilePanel(undefined); setBackup("backup"); }}>
               <Download size={16} /> Scarica backup
             </Button>
@@ -426,6 +430,15 @@ export function JournalBar() {
               onClick={showActiveNotePublication}
             >
               Pubblica nota
+            </Button>
+          )}
+          {!isMobile && online && username && !owner && !sessionExpired && (
+            <Button
+              variant="secondary"
+              title="Testi lasciati dalle IA, da approvare"
+              onClick={() => void AiDraftsDialog.show({})}
+            >
+              Bozze IA
             </Button>
           )}
           {isMobile ? <Button variant="secondary" aria-label="Altre azioni del quaderno"

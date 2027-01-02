@@ -9,7 +9,7 @@ import { publicationRequest, suggestedPublicName, type Publication } from "../co
 import { showToast } from "../utils/toast";
 import { ConfirmDialog } from "./confirm";
 
-function noteText(html: string): string {
+export function noteText(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const blocks = new Set(["P","DIV","H1","H2","H3","H4","H5","H6","LI","BLOCKQUOTE","PRE","TR"]);
   function visit(node: Node): string {
@@ -51,7 +51,7 @@ export function showActiveNotePublication() {
     text: noteText(editor.getContent()) });
 }
 
-const PublicNoteDialog = DialogManager.register(function PublicNoteDialog(
+export const PublicNoteDialog = DialogManager.register(function PublicNoteDialog(
   { noteId, title, text, onClose }: BaseDialogProps<boolean> & { noteId: string; title: string; text: string }
 ) {
   const [publication, setPublication] = useState<Publication | null>();
