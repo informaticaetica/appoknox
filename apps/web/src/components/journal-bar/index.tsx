@@ -46,6 +46,7 @@ import Dialog from "../dialog";
 import { NoteTree } from "../../views/note-tree";
 import { AppEventManager, AppEvents } from "../../common/app-events";
 import {
+  LOCAL_MAILBOX,
   ONLINE_JOURNALS_ENABLED,
   appoCodename,
   appoVersionLabel
@@ -72,6 +73,8 @@ export function JournalBar() {
   const mode = useJournalMode();
 
   const online = ONLINE_JOURNALS_ENABLED && mode === "online";
+  // The local edition reads drafts from its own mailbox, without an account.
+  const mailbox = !!LOCAL_MAILBOX || (online && !!username && !owner && !sessionExpired);
   // Refresh when returning to the app and while waiting for acceptance.
   useEffect(() => {
     if (!online || !username || owner || sessionExpired) return;
@@ -153,10 +156,10 @@ export function JournalBar() {
           negativeButton={{ text: "Chiudi", onClick: () => setMobilePanel(undefined) }}
           sx={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
           <Flex sx={{ flexDirection: "column", gap: 2, "& button": { minHeight: 44 } }}>
-            {online && username && !owner && <Button variant="secondary" onClick={() => {
+            {mailbox && <Button variant="secondary" onClick={() => {
               setMobilePanel(undefined); setTimeout(() => void showActiveNotePublication(), 0);
             }}>Pubblica la nota aperta</Button>}
-            {online && username && !owner && !sessionExpired && <Button variant="secondary" onClick={() => {
+            {mailbox && <Button variant="secondary" onClick={() => {
               setMobilePanel(undefined); setTimeout(() => void AiDraftsDialog.show({}), 0);
             }}>Bozze IA</Button>}
             <Button variant="secondary" onClick={() => { setMobilePanel(undefined); setBackup("backup"); }}>
@@ -422,7 +425,7 @@ export function JournalBar() {
               <Share size={15} /> <span aria-live="polite">{sharingLabel}</span>
             </Button>
           )}
-          {!isMobile && online && username && !owner && (
+          {!isMobile && mailbox && (
             <Button
               variant="secondary"
               aria-label="Pubblica la nota aperta"
@@ -432,7 +435,7 @@ export function JournalBar() {
               Pubblica nota
             </Button>
           )}
-          {!isMobile && online && username && !owner && !sessionExpired && (
+          {!isMobile && mailbox && (
             <Button
               variant="secondary"
               title="Testi lasciati dalle IA, da approvare"

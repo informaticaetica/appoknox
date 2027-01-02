@@ -30,6 +30,15 @@ export const APPO_VERSION = "1.42";
 export const ONLINE_JOURNALS_ENABLED =
   !(typeof IS_WORDPRESS_RELEASE !== "undefined" && IS_WORDPRESS_RELEASE);
 
+/**
+ * The local edition shows AI drafts only when built for a mailbox, the one
+ * address its security policy lets it contact (scripts/build-local.mjs).
+ */
+export const LOCAL_MAILBOX =
+  !ONLINE_JOURNALS_ENABLED && typeof AI_MAILBOX_ORIGIN !== "undefined"
+    ? AI_MAILBOX_ORIGIN
+    : "";
+
 /** Code name of the running version (one motivational word), if any. */
 export function appoCodename(): string | undefined {
   const index =

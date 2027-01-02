@@ -29,6 +29,8 @@ declare global {
   var IS_DESKTOP_APP: boolean;
   var IS_HQ_RELEASE: boolean;
   var IS_WORDPRESS_RELEASE: boolean;
+  /** Address of the mailbox for AI drafts in the local edition, or "". */
+  var AI_MAILBOX_ORIGIN: string;
   var IS_TESTING: boolean;
   var PLATFORM: "web" | "desktop";
   var IS_BETA: boolean;

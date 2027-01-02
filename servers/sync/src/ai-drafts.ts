@@ -23,7 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // read, change or publish notes with it. Each draft is sealed to the owner's
 // public key as soon as it arrives, so it is stored unreadable, and it becomes
 // a note only when the owner approves it on their device.
-import { authenticate, checkLimit, ipKey, recordAttempt } from "./auth";
+import { checkLimit, ipKey, recordAttempt } from "./limits";
 import { D1Database } from "./types";
 import {
   HttpError, fromBase64, hmac, json, now, randomBase64, readJson, sha256, toBase64
@@ -75,12 +75,15 @@ const cleanName = (value: unknown) =>
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** Identifies the owner. HQ uses the journal session, the separate mailbox its own key. */
+type Authenticate = (db: D1Database, request: Request) => Promise<{ id: number; public_key: string | null }>;
+
 /* ------------------------- The owner's side (app) ------------------------- */
 
 // No 0/O or 1/I/L: the code is read from one screen and typed in another.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-async function newPairingCode(db: D1Database, secret: string, request: Request) {
+async function newPairingCode(db: D1Database, secret: string, request: Request, authenticate: Authenticate) {
   const user = await authenticate(db, request);
   if (!user.public_key) throw new HttpError(409, "user_has_no_keys");
   let code = "";
@@ -95,7 +98,7 @@ async function newPairingCode(db: D1Database, secret: string, request: Request) 
   return json({ code: code.slice(0, 5) + "-" + code.slice(5), expiresAt });
 }
 
-async function listConnections(db: D1Database, request: Request) {
+async function listConnections(db: D1Database, request: Request, authenticate: Authenticate) {
   const user = await authenticate(db, request);
   const rows = await db.prepare(`SELECT id, name, created_at AS createdAt, expires_at AS expiresAt,
     last_used_at AS lastUsedAt FROM ai_connections WHERE user_id = ? AND expires_at > ? ORDER BY created_at`)
@@ -103,14 +106,15 @@ async function listConnections(db: D1Database, request: Request) {
   return json({ connections: rows.results });
 }
 
-async function listDrafts(db: D1Database, request: Request) {
+async function listDrafts(db: D1Database, request: Request, authenticate: Authenticate) {
   const user = await authenticate(db, request);
   const rows = await db.prepare(`SELECT id, source, box, created_at AS createdAt
     FROM ai_drafts WHERE user_id = ? ORDER BY created_at`).bind(user.id).all();
   return json({ drafts: rows.results });
 }
 
-async function removeOwned(db: D1Database, request: Request, table: "ai_connections" | "ai_drafts", id: string) {
+async function removeOwned(db: D1Database, request: Request, authenticate: Authenticate,
+  table: "ai_connections" | "ai_drafts", id: string) {
   const user = await authenticate(db, request);
   await db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND id = ?`).bind(user.id, id).run();
   return json({ ok: true });
@@ -416,19 +420,20 @@ async function mcp(db: D1Database, request: Request, url: URL) {
 }
 
 /** Handles every request under /api/ai/. */
-export async function handleAi(db: D1Database, secret: string, request: Request, url: URL, path: string) {
+export async function handleAi(db: D1Database, secret: string, request: Request, url: URL, path: string,
+  authenticate: Authenticate) {
   if (path === MCP_PATH) return mcp(db, request, url);
   switch (`${request.method} ${path}`) {
     case "POST /api/ai/register": return registerClient(db, secret, request);
     case "GET /api/ai/authorize":
     case "POST /api/ai/authorize": return authorize(db, secret, request, url);
     case "POST /api/ai/token": return exchangeCode(db, request);
-    case "POST /api/ai/pairing": return newPairingCode(db, secret, request);
-    case "GET /api/ai/connections": return listConnections(db, request);
-    case "GET /api/ai/drafts": return listDrafts(db, request);
+    case "POST /api/ai/pairing": return newPairingCode(db, secret, request, authenticate);
+    case "GET /api/ai/connections": return listConnections(db, request, authenticate);
+    case "GET /api/ai/drafts": return listDrafts(db, request, authenticate);
   }
   const item = /^\/api\/ai\/(connections|drafts)\/([0-9a-f]{24})$/.exec(path);
   if (item && request.method === "DELETE")
-    return removeOwned(db, request, item[1] === "drafts" ? "ai_drafts" : "ai_connections", item[2]);
+    return removeOwned(db, request, authenticate, item[1] === "drafts" ? "ai_drafts" : "ai_connections", item[2]);
   throw new HttpError(404, "not_found");
 }

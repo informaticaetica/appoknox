@@ -87,6 +87,7 @@ export default defineConfig({
     IS_DESKTOP_APP: isDesktop,
     IS_HQ_RELEASE: process.env.HQ_RELEASE === "1",
     IS_WORDPRESS_RELEASE: isWordPressRelease,
+    AI_MAILBOX_ORIGIN: JSON.stringify(process.env.AI_MAILBOX_ORIGIN || ""),
     PLATFORM: `"${process.env.PLATFORM}"`,
     IS_TESTING: process.env.TEST === "true",
     IS_BETA: isBeta,

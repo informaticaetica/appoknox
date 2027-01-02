@@ -173,7 +173,7 @@ export async function handleApi(
     }
 
     if (path.startsWith("/api/ai/"))
-      return await handleAi(db, secret, request, url, path);
+      return await handleAi(db, secret, request, url, path, auth.authenticate);
 
     if (path.startsWith("/api/auth/"))
       return await handleBetterAuth(db, request, path);

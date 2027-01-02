@@ -25,6 +25,7 @@ database does not let anyone sign in, and the encryption key never leaves
 the device, so the server cannot decrypt anything.
 */
 
+import { checkLimit, ipKey, recordAttempt } from "./limits";
 import { WaitUntil, queueAlert } from "./alerts";
 import { checkCode, verificationEnabled } from "./verify";
 import { checkSetupToken, isAdmin } from "./admin";
@@ -45,6 +46,8 @@ import {
   sha256
 } from "./util";
 
+export { checkLimit, ipKey, recordAttempt };
+
 export const KDF = { alg: "argon2id", opslimit: 3, memlimit: 64 * 1024 * 1024 };
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
 const MAX_KEY_BUNDLE = 8 * 1024;
@@ -57,40 +60,6 @@ const LIMITS = {
   // new accounts per IP
   register: { max: 5, window: 60 * 60 * 1000 }
 };
-
-export async function ipKey(request: Request, secret: string) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  // Only a keyed hash of the IP is stored, and only for the rate limit window.
-  return hmac(secret, "ip:" + ip);
-}
-
-export async function checkLimit(
-  db: D1Database,
-  key: string,
-  limit: { max: number; window: number }
-) {
-  const row = await db
-    .prepare(`SELECT COUNT(*) AS n FROM attempts WHERE key = ? AND at > ?`)
-    .bind(key, now() - limit.window)
-    .first<{ n: number }>();
-  if (row && row.n >= limit.max)
-    throw new HttpError(
-      429,
-      "too_many_attempts",
-      "Too many attempts, try later"
-    );
-}
-
-export async function recordAttempt(db: D1Database, ...keys: string[]) {
-  const t = now();
-  await db.batch([
-    // Old entries are pruned as we go, so the table stays small.
-    db.prepare(`DELETE FROM attempts WHERE at < ?`).bind(t - 60 * 60 * 1000),
-    ...keys.map((k) =>
-      db.prepare(`INSERT INTO attempts (key, at) VALUES (?, ?)`).bind(k, t)
-    )
-  ]);
-}
 
 async function verifier(serverSalt: string, authKey: string) {
   return sha256(serverSalt, ":", authKey);

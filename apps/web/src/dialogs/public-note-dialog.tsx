@@ -5,6 +5,7 @@ import { BaseDialogProps, DialogManager } from "../common/dialog-manager";
 import { useEditorStore } from "../stores/editor-store";
 import { useEditorManager } from "../components/editor/manager";
 import { db } from "../common/db";
+import { ONLINE_JOURNALS_ENABLED } from "../common/appo-version";
 import { publicationRequest, suggestedPublicName, type Publication } from "../common/public-journal";
 import { showToast } from "../utils/toast";
 import { ConfirmDialog } from "./confirm";
@@ -25,6 +26,13 @@ export function noteText(html: string): string {
 
 async function noteRequest(method: "GET" | "POST" | "DELETE", noteId: string,
   body?: { title: string; text: string; publicName: string; replaceJournal: boolean }) {
+  if (!ONLINE_JOURNALS_ENABLED) {
+    try { return await db.aiMailbox.publication(method, noteId, body && { ...body, confirmPublic: true }); }
+    catch (e) {
+      if ((e as { status?: number })?.status === 409) throw Error("Indirizzo già utilizzato. Scegline un altro.");
+      throw e;
+    }
+  }
   const state = await db.appoSync.getState();
   if (!state?.token || state.owner || state.accessRevoked) throw Error("Accedi al quaderno online come proprietario.");
   const response = await fetch("/api/spaces/" + encodeURIComponent(state.space || "main") +
@@ -67,9 +75,13 @@ export const PublicNoteDialog = DialogManager.register(function PublicNoteDialog
       const existing = r.publication?.path.match(/^\/p\/([a-z0-9-]+)$/)?.[1];
       if (existing) setName(existing);
     }).catch(e => setError(e.message));
-    publicationRequest("GET").then(r => setLegacy(r.publication || null)).catch(() => undefined);
+    if (ONLINE_JOURNALS_ENABLED) publicationRequest("GET").then(r => setLegacy(r.publication || null)).catch(() => undefined);
   }, [noteId]);
 
+  const [site, setSite] = useState(window.location.origin);
+  useEffect(() => {
+    if (!ONLINE_JOURNALS_ENABLED) void db.aiMailbox.getState().then((m) => m && setSite(m.origin));
+  }, []);
   const legacyName = legacy?.path.match(/^\/p\/([a-z0-9-]+)$/)?.[1];
   const valid = name.length >= 3 && name.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);
   async function publish() {
@@ -108,9 +120,9 @@ export const PublicNoteDialog = DialogManager.register(function PublicNoteDialog
       <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</div>
     </Box>
     {publication && <Box sx={{ mb: 3, overflowWrap: "anywhere" }}>
-      <a href={publication.path} target="_blank" rel="noopener noreferrer">{location.origin + publication.path}</a>
+      <a href={site + publication.path} target="_blank" rel="noopener noreferrer">{site + publication.path}</a>
       <Flex sx={{ gap: 2, mt: 2, flexWrap: "wrap" }}>
-        <Button variant="secondary" onClick={() => navigator.clipboard.writeText(location.origin + publication.path)
+        <Button variant="secondary" onClick={() => navigator.clipboard.writeText(site + publication.path)
           .catch(() => setError("Seleziona e copia il link mostrato."))}>Copia link</Button>
         <Button variant="secondary" disabled={busy} onClick={remove}>Rimuovi pubblicazione</Button>
       </Flex>
@@ -138,7 +150,7 @@ export const PublicNoteDialog = DialogManager.register(function PublicNoteDialog
     <Button variant="secondary" mt={1} disabled={replace} onClick={() => {
       setName(suggestedPublicName(title)); setConsent(false); setError("");
     }}>Proponi dal titolo</Button>
-    <Text sx={{ display: "block", overflowWrap: "anywhere", my: 2 }}>{location.origin}/p/{name}</Text>
+    <Text sx={{ display: "block", overflowWrap: "anywhere", my: 2 }}>{site}/p/{name}</Text>
     <label style={{ display: "flex", gap: 8 }}>
       <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
       <span>Confermo che il testo di questa nota sarà pubblico e accessibile a chiunque.</span>

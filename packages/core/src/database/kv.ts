@@ -22,6 +22,7 @@ import { LazyDatabaseAccessor, RawDatabaseSchema } from "./index.js";
 import { Token } from "../api/token-manager.js";
 import { User } from "../types.js";
 import type { AppoSyncState } from "../api/appo-sync/index.js";
+import type { AiMailboxState } from "../api/ai-mailbox/index.js";
 
 interface KV {
   v: number;
@@ -40,6 +41,8 @@ interface KV {
   masterKeyRevision: number;
   /** Online sync session and data key. Never exported in backups. */
   appoSync: AppoSyncState;
+  /** Link to the separate mailbox for AI drafts. Never exported in backups. */
+  aiMailbox: AiMailboxState;
   /** Name the user gave this journal (shown as "<name>.appo"). */
   journalName: string;
   /** Whether the first named note was created or an existing journal was detected. */

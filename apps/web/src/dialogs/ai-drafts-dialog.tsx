@@ -1,5 +1,7 @@
 /*
-This file is part of Appojournal, a fork of the Notesnook project.
+This file is part of the Notesnook project (https://super.lucilio.it/)
+
+Copyright (C) 2023 Streetwriters (Private) Limited
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -24,9 +26,13 @@ import { cleanHtml } from "../common/appotree-io";
 import { draftToHtml } from "../common/draft-markdown";
 import { refreshStores } from "../common/note-tree";
 import { db } from "../common/db";
+import { LOCAL_MAILBOX, ONLINE_JOURNALS_ENABLED } from "../common/appo-version";
 import { showToast } from "../utils/toast";
 import { ConfirmDialog } from "./confirm";
 import { noteText, PublicNoteDialog } from "./public-note-dialog";
+
+// The local edition has no account: it uses its own separate mailbox.
+const inbox = () => ONLINE_JOURNALS_ENABLED ? db.appoSync : db.aiMailbox;
 
 type Approved = { id: string; title: string; html: string };
 const date = (t: number) => new Date(t).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
@@ -45,13 +51,19 @@ export const AiDraftsDialog = DialogManager.register(function AiDraftsDialog(
   const [connections, setConnections] = useState<AiConnection[]>([]);
   const [approved, setApproved] = useState<Approved[]>([]);
   const [code, setCode] = useState<string>();
+  const [address, setAddress] = useState("");
+  const [linked, setLinked] = useState(ONLINE_JOURNALS_ENABLED);
+  const [ownerKey, setOwnerKey] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setDrafts(await db.appoSync.listAiDrafts());
-      setConnections(await db.appoSync.listAiConnections());
+      if (!ONLINE_JOURNALS_ENABLED && !(await db.aiMailbox.getState())) { setLinked(false); return; }
+      setLinked(true);
+      setAddress(await inbox().getConnectorUrl());
+      setDrafts(await inbox().listAiDrafts());
+      setConnections(await inbox().listAiConnections());
     } catch (e) { setError(message(e)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -67,7 +79,7 @@ export const AiDraftsDialog = DialogManager.register(function AiDraftsDialog(
     if (!(await db.notes.exists(draft.id)))
       await db.notes.add({ id: draft.id, title: draft.title, content: { type: "tiptap", data: html } });
     await refreshStores();
-    await db.appoSync.removeAiDraft(draft.id);
+    await inbox().removeAiDraft(draft.id);
     setDrafts((list) => list?.filter((d) => d.id !== draft.id));
     setApproved((list) => [...list, { id: draft.id, title: draft.title || "", html }]);
     showToast("success", "Bozza salvata nel diario. È privata.");
@@ -75,21 +87,27 @@ export const AiDraftsDialog = DialogManager.register(function AiDraftsDialog(
   const discard = (draft: AiDraft) => run(async () => {
     if (!(await ConfirmDialog.show({ title: "Scartare la bozza?", message: "La bozza sarà eliminata.",
       positiveButtonText: "Scarta", negativeButtonText: "Annulla" }))) return;
-    await db.appoSync.removeAiDraft(draft.id);
+    await inbox().removeAiDraft(draft.id);
     setDrafts((list) => list?.filter((d) => d.id !== draft.id));
   });
   const disconnect = (c: AiConnection) => run(async () => {
     if (!(await ConfirmDialog.show({ title: `Scollegare ${c.name}?`, message: "Non potrà più lasciare bozze.",
       positiveButtonText: "Scollega", negativeButtonText: "Annulla" }))) return;
-    await db.appoSync.removeAiConnection(c.id);
+    await inbox().removeAiConnection(c.id);
     setConnections((list) => list.filter((x) => x.id !== c.id));
   });
-  const address = db.appoSync.aiConnectorUrl;
 
   return <Dialog isOpen title="Bozze IA" width={620} onClose={() => onClose(false)}
     description="Le IA collegate lasciano qui i testi. Diventano note solo se li approvi."
     negativeButton={{ text: "Chiudi", onClick: () => onClose(false) }}>
     {error && <Text variant="error" role="alert" sx={{ display: "block", mb: 2 }}>{error}</Text>}
+    {!linked && <MailboxSetup onLinked={(key) => { setError(""); setOwnerKey(key); void load(); }} />}
+    {ownerKey && <Box sx={{ mb: 3, p: 2, border: "1px solid", borderColor: "border", borderRadius: "default" }}>
+      <Text sx={{ display: "block", fontWeight: "bold" }}>Chiave della casella</Text>
+      <Text sx={{ display: "block", my: 1 }}>Conservala al sicuro. Serve per aprire la casella da un altro dispositivo o quaderno.</Text>
+      <Text sx={{ display: "block", fontFamily: "monospace", overflowWrap: "anywhere" }}>{ownerKey}</Text>
+      <Button variant="secondary" mt={2} onClick={() => setOwnerKey(undefined)}>L’ho conservata</Button>
+    </Box>}
     {approved.map((note) => <Flex key={note.id} data-test-id="ai-approved" sx={{ alignItems: "center", gap: 2, mb: 2,
       p: 2, border: "1px solid", borderColor: "border", borderRadius: "default", flexWrap: "wrap" }}>
       <Text sx={{ flex: "1 1 200px", overflowWrap: "anywhere" }}>«{note.title}» è nel diario, privata.</Text>
@@ -113,6 +131,7 @@ export const AiDraftsDialog = DialogManager.register(function AiDraftsDialog(
         <Button variant="secondary" disabled={busy} onClick={() => void discard(draft)}>Scarta</Button>
       </Flex>
     </Box>)}
+    {linked && <>
     <Text sx={{ display: "block", fontWeight: "bold", mt: 2, mb: 1 }}>IA collegate</Text>
     {connections.map((c) => <Flex key={c.id} sx={{ alignItems: "center", gap: 2, mb: 1 }}>
       <Text sx={{ flex: 1, overflowWrap: "anywhere" }}>{c.name} · {c.lastUsedAt
@@ -131,6 +150,49 @@ export const AiDraftsDialog = DialogManager.register(function AiDraftsDialog(
         <Button variant="secondary" mt={2} onClick={() => { setCode(undefined); void load(); }}>Ho finito</Button>
       </Box>
       : <Button variant="secondary" my={2} disabled={busy} onClick={() => void run(async () =>
-        setCode(await db.appoSync.createAiPairingCode()))}>Collega un’IA</Button>}
+        setCode(await inbox().createAiPairingCode()))}>Collega un’IA</Button>}
+    {!ONLINE_JOURNALS_ENABLED && !ownerKey && <Button variant="secondary" my={2} ml={2} onClick={() => void run(async () =>
+      setOwnerKey((await db.aiMailbox.getState())?.key))}>Mostra la chiave della casella</Button>}
+    </>}
   </Dialog>;
 });
+
+/** Local edition only: takes charge of a new mailbox, or opens one already in use. */
+function MailboxSetup({ onLinked }: { onLinked: (key?: string) => void }) {
+  const [other, setOther] = useState(false);
+  const [address, setAddress] = useState(LOCAL_MAILBOX);
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit() {
+    setBusy(true); setError("");
+    try {
+      if (other) { await db.aiMailbox.link(address, secret); onLinked(); return; }
+      try { await db.aiMailbox.activate(address, secret); }
+      catch (e) {
+        if ((e as { code?: string })?.code !== "already_active") throw e;
+        if (!(await ConfirmDialog.show({ title: "La casella è già attiva",
+          message: "Puoi aprirla con la sua chiave. Se l’hai persa puoi ricominciare: le bozze in attesa e i collegamenti con le IA saranno eliminati.",
+          positiveButtonText: "Ricomincia", negativeButtonText: "Annulla" }))) return;
+        await db.aiMailbox.activate(address, secret, true);
+      }
+      onLinked((await db.aiMailbox.getState())?.key);
+    } catch (e) { setError(message(e)); } finally { setBusy(false); }
+  }
+  const field = { display: "block", width: "100%", boxSizing: "border-box", padding: 8, margin: "4px 0 12px" } as const;
+  return <form onSubmit={(e) => { e.preventDefault(); if (!busy) void submit(); }}>
+    <Text sx={{ display: "block", mb: 3 }}>Le note restano su questo dispositivo. La casella è un servizio separato, sul tuo Cloudflare, che riceve le bozze cifrate.</Text>
+    <label>Indirizzo della casella
+      <input style={field} type="url" required value={address} placeholder="https://…workers.dev"
+        onChange={(e) => setAddress(e.target.value)} /></label>
+    <label>{other ? "Chiave della casella" : "Codice di attivazione"}
+      <input style={field} type="password" required value={secret} autoComplete="off"
+        onChange={(e) => setSecret(e.target.value)} /></label>
+    {error && <Text variant="error" role="alert" sx={{ display: "block", mb: 2 }}>{error}</Text>}
+    <Flex sx={{ gap: 2, mb: 3, flexWrap: "wrap" }}>
+      <Button type="submit" variant="accent" disabled={busy}>{other ? "Apri la casella" : "Attiva la casella"}</Button>
+      <Button type="button" variant="secondary" onClick={() => { setOther(!other); setSecret(""); setError(""); }}>
+        {other ? "È una casella nuova" : "Ho già la chiave"}</Button>
+    </Flex>
+  </form>;
+}
